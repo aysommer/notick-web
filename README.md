@@ -8,7 +8,8 @@ and no sync.
 
 - Vite, TypeScript, SolidJS 1.9
 - daisyUI 5 on Tailwind CSS 4
-- TanStack Router and TanStack Virtual, added in later stages
+- TanStack Router (code-based routes, lazy chunks)
+- TanStack Virtual, added in Stage 4
 - zustand with the `solid-zustand` bridge
 
 Solid 2 and TypeScript 7 upgrades are deferred; see the roadmap (kept outside the
@@ -31,13 +32,15 @@ Each feature lives in its own folder and exposes its public API through `index.t
 
 ```
 src/
-  app/          # app shell, global styles, theme tokens
+  app/          # app shell, topbar, global styles, theme tokens
   controls/     # reusable primitives: button, icon, tooltip, search-input
   editor/       # block editor engine (Stage 3)
+  routes/       # route tree and lazy route registration
   sidebar/      # search, folder tree, note list
   store/        # zustand stores and persistence
   services/     # storage adapters, id generation
   types/        # domain types
+  views/        # route-level views: home, folder
 ```
 
 A folder is imported only through its `index.ts`; internal files are private.
