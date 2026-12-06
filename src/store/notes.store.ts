@@ -1,7 +1,7 @@
 import { create } from 'solid-zustand';
 import type { Folder, Note, NotickDocument } from '@/types';
 import { DOCUMENT_VERSION } from '@/types';
-import { createId, createLocalStorageAdapter, normalizeDocument } from '@/services';
+import { createId, createLocalStorageAdapter } from '@/services';
 
 /**
  * Notes & folders state (F1). Every mutation queues a debounced write to the
@@ -11,6 +11,7 @@ interface NotesState {
   notes: Record<string, Note>;
   folders: Record<string, Folder>;
   hydrated: boolean;
+  saveError: string | null;
 
   hydrate: (notes: Record<string, Note>, folders: Record<string, Folder>) => void;
   createNote: (folderId: string | null) => Note;
@@ -21,8 +22,14 @@ interface NotesState {
   deleteFolder: (id: string) => void;
 }
 
-const storage = createLocalStorageAdapter((error) => {
-  console.warn('notick: failed to persist document', error);
+const saveMessages = {
+  saved: null,
+  conflict: 'Notes changed in another tab. Changes in this tab have not been saved.',
+  failed: 'Could not save your notes. Changes are still in this tab. Try saving again.',
+};
+
+const storage = createLocalStorageAdapter((result) => {
+  useNotesStore.setState({ saveError: saveMessages[result] });
 });
 
 /** Writes any queued document immediately (used on page unload). */
@@ -30,9 +37,9 @@ export function flushStorage(): Promise<void> {
   return storage.flush();
 }
 
-/** Loads and validates the stored document, or null when unusable. */
+/** Loads and validates the stored document, or null when storage is empty. */
 export async function loadStoredDocument(): Promise<NotickDocument | null> {
-  return normalizeDocument(await storage.load());
+  return storage.load();
 }
 
 /** Writes the current document to storage, coalesced by the adapter. */
@@ -45,6 +52,7 @@ export const useNotesStore = create<NotesState>((set, get) => ({
   notes: {},
   folders: {},
   hydrated: false,
+  saveError: null,
 
   hydrate: (notes, folders) => {
     set(() => ({ notes, folders, hydrated: true }));
@@ -54,7 +62,7 @@ export const useNotesStore = create<NotesState>((set, get) => ({
     const now = Date.now();
     const note: Note = {
       id: createId(),
-      folderId,
+      folderId: folderId !== null && Object.hasOwn(get().folders, folderId) ? folderId : null,
       title: '',
       blocks: [],
       createdAt: now,
@@ -66,15 +74,16 @@ export const useNotesStore = create<NotesState>((set, get) => ({
   },
 
   renameNote: (id, title) => {
+    if (!Object.hasOwn(get().notes, id)) return;
     set((s) => {
       const note = s.notes[id];
-      if (!note) return {};
       return { notes: { ...s.notes, [id]: { ...note, title, updatedAt: Date.now() } } };
     });
     persist(get);
   },
 
   deleteNote: (id) => {
+    if (!Object.hasOwn(get().notes, id)) return;
     set((s) => {
       const { [id]: _removed, ...rest } = s.notes;
       return { notes: rest };
@@ -83,24 +92,36 @@ export const useNotesStore = create<NotesState>((set, get) => ({
   },
 
   createFolder: (name, parentId = null) => {
-    const folder: Folder = { id: createId(), name, parentId, createdAt: Date.now() };
+    const folder: Folder = {
+      id: createId(),
+      name,
+      parentId: parentId !== null && Object.hasOwn(get().folders, parentId) ? parentId : null,
+      createdAt: Date.now(),
+    };
     set((s) => ({ folders: { ...s.folders, [folder.id]: folder } }));
     persist(get);
     return folder;
   },
 
   renameFolder: (id, name) => {
+    if (!Object.hasOwn(get().folders, id)) return;
     set((s) => {
       const folder = s.folders[id];
-      if (!folder) return {};
       return { folders: { ...s.folders, [id]: { ...folder, name } } };
     });
     persist(get);
   },
 
   deleteFolder: (id) => {
+    if (!Object.hasOwn(get().folders, id)) return;
     set((s) => {
-      const { [id]: _removed, ...rest } = s.folders;
+      const { [id]: removed, ...rest } = s.folders;
+      const folders = Object.fromEntries(
+        Object.entries(rest).map(([fid, folder]) => [
+          fid,
+          folder.parentId === id ? { ...folder, parentId: removed.parentId } : folder,
+        ]),
+      );
       // Orphan notes move to "no folder" instead of being lost.
       const notes = Object.fromEntries(
         Object.entries(s.notes).map(([nid, note]) => [
@@ -108,7 +129,7 @@ export const useNotesStore = create<NotesState>((set, get) => ({
           note.folderId === id ? { ...note, folderId: null } : note,
         ]),
       );
-      return { folders: rest, notes };
+      return { folders, notes };
     });
     persist(get);
   },

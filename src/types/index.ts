@@ -3,18 +3,21 @@
  * See docs/ROADMAP.md §1.4 for the schema rationale.
  */
 
-export type BlockType =
-  | 'paragraph'
-  | 'heading1'
-  | 'heading2'
-  | 'heading3'
-  | 'heading4'
-  | 'bulletedList'
-  | 'numberedList'
-  | 'toDoList'
-  | 'toggleList'
-  | 'callout'
-  | 'divider';
+export const BLOCK_TYPES = [
+  'paragraph',
+  'heading1',
+  'heading2',
+  'heading3',
+  'heading4',
+  'bulletedList',
+  'numberedList',
+  'toDoList',
+  'toggleList',
+  'callout',
+  'divider',
+] as const;
+
+export type BlockType = (typeof BLOCK_TYPES)[number];
 
 export interface Block {
   id: string;

@@ -13,7 +13,11 @@ export function EditorShell() {
   const navigate = useNavigate();
   const notes = useNotesStore((s) => s.notes);
 
-  const note = () => notes()[params().noteId];
+  const note = () => {
+    const id = params().noteId;
+    const records = notes();
+    return Object.hasOwn(records, id) ? records[id] : undefined;
+  };
 
   return (
     <div class="flex h-full min-w-0 flex-1 flex-col">
@@ -28,7 +32,7 @@ export function EditorShell() {
               <Icon name="file-text" size={10} />
               Private
             </span>
-            <button class="btn btn-ghost btn-xs btn-square" aria-label="More actions">
+            <button class="btn btn-ghost btn-xs btn-square" aria-label="More actions" disabled>
               <Icon name="more-horizontal" size={14} />
             </button>
           </>

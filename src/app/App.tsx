@@ -1,34 +1,24 @@
-import { onCleanup, onMount } from 'solid-js';
+import { createSignal, onCleanup, onMount, Show } from 'solid-js';
 import { RouterProvider } from '@tanstack/solid-router';
 import { router } from '@/routes/router';
-import { Sidebar } from '@/sidebar';
 import { useNotesStore, flushStorage, loadStoredDocument } from '@/store';
 import { createEmptyDocument, createSeedDocument } from '@/services';
-
-/** Route-independent app frame: sidebar shell + routed main area. */
-function AppShell() {
-  return (
-    <div class="flex h-screen w-full overflow-hidden bg-base-100 text-base-content">
-      <Sidebar />
-      <main class="relative flex h-full min-w-0 flex-1 flex-col bg-base-100">
-        <RouterProvider router={router} />
-      </main>
-    </div>
-  );
-}
 
 export function App() {
   const hydrate = useNotesStore((s) => s.hydrate);
 
+  const hydrated = useNotesStore((s) => s.hydrated);
+  const [loadError, setLoadError] = createSignal(false);
+
   onMount(async () => {
-    const stored = await loadStoredDocument();
-    if (stored) {
-      hydrate(stored.notes, stored.folders);
-      return;
+    try {
+      const stored = await loadStoredDocument();
+      const doc = stored ?? (import.meta.env.DEV ? createSeedDocument() : createEmptyDocument());
+      hydrate(doc.notes, doc.folders);
+    } catch (error) {
+      console.warn('notick: failed to load document', error);
+      setLoadError(true);
     }
-    // First run: demo content in development, an empty document in production.
-    const doc = import.meta.env.DEV ? createSeedDocument() : createEmptyDocument();
-    hydrate(doc.notes, doc.folders);
   });
 
   // Persist queued writes before the page goes away; the debounce window
@@ -37,5 +27,24 @@ export function App() {
   window.addEventListener('pagehide', flushOnHide);
   onCleanup(() => window.removeEventListener('pagehide', flushOnHide));
 
-  return <AppShell />;
+  return (
+    <Show
+      when={hydrated()}
+      fallback={
+        <main class="p-6">
+          <Show when={loadError()} fallback={<p role="status">Loading notes…</p>}>
+            <p role="alert">
+              Could not load your notes. Browser storage may be unavailable, or the document may be
+              invalid or from a newer version.
+            </p>
+            <button type="button" class="btn btn-sm mt-3" onClick={() => window.location.reload()}>
+              Reload
+            </button>
+          </Show>
+        </main>
+      }
+    >
+      <RouterProvider router={router} />
+    </Show>
+  );
 }

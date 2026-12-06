@@ -10,7 +10,11 @@ export function FolderView() {
   const notes = useNotesStore((s) => s.notes);
   const folders = useNotesStore((s) => s.folders);
 
-  const folder = () => folders()[params().folderId];
+  const folder = () => {
+    const id = params().folderId;
+    const records = folders();
+    return Object.hasOwn(records, id) ? records[id] : undefined;
+  };
   const folderNotes = () =>
     Object.values(notes()).filter((note) => note.folderId === params().folderId);
 
@@ -34,11 +38,7 @@ export function FolderView() {
           <div class="mx-auto w-full max-w-3xl px-6 py-8">
             <Show
               when={folderNotes().length > 0}
-              fallback={
-                <p class="text-sm text-base-content/50">
-                  This folder is empty. Create a note from the sidebar.
-                </p>
-              }
+              fallback={<p class="text-sm text-base-content/50">This folder is empty.</p>}
             >
               <ul class="flex flex-col gap-1">
                 <For each={folderNotes()}>

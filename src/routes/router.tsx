@@ -1,5 +1,31 @@
-import { lazy, Suspense, type JSX } from 'solid-js';
+import { lazy, Show, Suspense, type JSX } from 'solid-js';
 import { createRootRoute, createRoute, createRouter, Outlet } from '@tanstack/solid-router';
+
+import { Sidebar } from '@/sidebar';
+import { flushStorage, useNotesStore } from '@/store';
+
+function AppShell() {
+  const saveError = useNotesStore((s) => s.saveError);
+
+  return (
+    <div class="flex h-screen w-full overflow-hidden bg-base-100 text-base-content">
+      <Sidebar />
+      <main class="relative flex h-full min-w-0 flex-1 flex-col bg-base-100">
+        <Show when={saveError()}>
+          {(message) => (
+            <div class="alert alert-warning shrink-0">
+              <p role="alert">{message()}</p>
+              <button type="button" class="btn btn-sm" onClick={() => void flushStorage()}>
+                Retry save
+              </button>
+            </div>
+          )}
+        </Show>
+        <Outlet />
+      </main>
+    </div>
+  );
+}
 
 /** Placeholder shown while a lazy route chunk loads. */
 function RouteSkeleton() {
@@ -22,7 +48,7 @@ const Home = lazy(() => import('@/views/home'));
 const FolderView = lazy(() => import('@/views/folder'));
 const NoteView = lazy(() => import('@/editor'));
 
-const rootRoute = createRootRoute({ component: () => <Outlet /> });
+const rootRoute = createRootRoute({ component: AppShell });
 
 const indexRoute = createRoute({
   getParentRoute: () => rootRoute,

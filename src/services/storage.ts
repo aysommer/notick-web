@@ -1,4 +1,5 @@
 import type { NotickDocument } from '@/types';
+import { normalizeDocument } from './document';
 
 export interface StorageAdapter {
   /** Returns the persisted document, or null when nothing is stored yet. */
@@ -23,16 +24,14 @@ interface DebouncedWriter {
  * Coalesces rapid save() calls into a single write after the caller stops
  * mutating for WRITE_DEBOUNCE_MS. flush() forces a pending write out.
  */
-function createDebouncedWriter(write: (doc: NotickDocument) => void): DebouncedWriter {
+function createDebouncedWriter(write: (doc: NotickDocument) => boolean): DebouncedWriter {
   let timer: ReturnType<typeof setTimeout> | null = null;
   let pending: NotickDocument | null = null;
 
   const writeNow = () => {
     timer = null;
     if (pending === null) return;
-    const doc = pending;
-    pending = null;
-    write(doc);
+    if (write(pending)) pending = null;
   };
 
   return {
@@ -53,26 +52,39 @@ function createDebouncedWriter(write: (doc: NotickDocument) => void): DebouncedW
 /**
  * localStorage-backed adapter (F3: browser cache, no sync yet).
  * Writes are debounced; a failed write (e.g. quota exceeded) is reported
- * through onError instead of breaking the UI. The IndexedDB adapter lands
+ * through onSaveResult and leaves the write queued for retry. The IndexedDB adapter lands
  * in Stage 6 behind the same interface.
  */
-export function createLocalStorageAdapter(onError?: (error: unknown) => void): StorageAdapter {
+export function createLocalStorageAdapter(
+  onSaveResult?: (result: 'saved' | 'conflict' | 'failed') => void,
+): StorageAdapter {
+  let snapshot: string | null | undefined;
+
   const writer = createDebouncedWriter((doc) => {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(doc));
-    } catch (error) {
-      onError?.(error);
+      const current = localStorage.getItem(STORAGE_KEY);
+      const next = JSON.stringify(doc);
+      if (current !== snapshot && current !== next) {
+        onSaveResult?.('conflict');
+        return false;
+      }
+      localStorage.setItem(STORAGE_KEY, next);
+      snapshot = next;
+    } catch {
+      onSaveResult?.('failed');
+      return false;
     }
+    onSaveResult?.('saved');
+    return true;
   });
 
   return {
     async load() {
-      try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        return raw ? (JSON.parse(raw) as NotickDocument) : null;
-      } catch {
-        return null;
-      }
+      const raw = localStorage.getItem(STORAGE_KEY);
+      const doc = raw === null ? null : normalizeDocument(JSON.parse(raw));
+      if (raw !== null && doc === null) throw new Error('Invalid stored document');
+      snapshot = raw;
+      return doc;
     },
     save: writer.save,
     flush: writer.flush,

@@ -13,7 +13,6 @@ export function Sidebar() {
   const navigate = useNavigate();
   const sidebarOpen = useUiStore((s) => s.sidebarOpen);
   const toggleSidebar = useUiStore((s) => s.toggleSidebar);
-  const setSearchQuery = useUiStore((s) => s.setSearchQuery);
   const notes = useNotesStore((s) => s.notes);
   const folders = useNotesStore((s) => s.folders);
   const createNote = useNotesStore((s) => s.createNote);
@@ -50,7 +49,7 @@ export function Sidebar() {
             >
               <Icon name="file-text" size={14} />
             </button>
-            <button class="btn btn-ghost btn-xs btn-square" aria-label="New page">
+            <button class="btn btn-ghost btn-xs btn-square" aria-label="New page" disabled>
               <Icon name="plus" size={14} />
             </button>
           </div>
@@ -58,7 +57,7 @@ export function Sidebar() {
 
         {/* Search */}
         <div class="px-3 pt-3">
-          <SearchInput hint="Ctrl+K" onInput={(e) => setSearchQuery(e.currentTarget.value)} />
+          <SearchInput aria-label="Search notes" disabled />
         </div>
 
         {/* Note list (flat for now; folder grouping in Stage 4) */}
@@ -104,7 +103,10 @@ export function Sidebar() {
 
         {/* Footer */}
         <div class="border-t border-base-300/60 px-3 py-2">
-          <button class="btn btn-ghost btn-xs w-full justify-start gap-2 text-base-content/60">
+          <button
+            class="btn btn-ghost btn-xs w-full justify-start gap-2 text-base-content/60"
+            disabled
+          >
             <Icon name="plus" size={14} />
             Add new
           </button>

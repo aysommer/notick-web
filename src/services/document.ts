@@ -1,23 +1,81 @@
-import { DOCUMENT_VERSION, type Folder, type Note, type NotickDocument } from '@/types';
+import {
+  BLOCK_TYPES,
+  DOCUMENT_VERSION,
+  type Block,
+  type Folder,
+  type Note,
+  type NotickDocument,
+} from '@/types';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-/**
- * Validates and normalizes a raw document loaded from storage or imported
- * JSON. Returns null when the shape is unusable. Documents from a future
- * schema version are rejected rather than guessed at.
- */
+function isNullableId(value: unknown): boolean {
+  return value === null || (typeof value === 'string' && value.length > 0);
+}
+
+const blockTypes = new Set<string>(BLOCK_TYPES);
+
+function isBlock(value: unknown): value is Block {
+  return (
+    isRecord(value) &&
+    typeof value.id === 'string' &&
+    value.id.length > 0 &&
+    typeof value.type === 'string' &&
+    blockTypes.has(value.type) &&
+    typeof value.text === 'string' &&
+    (value.checked === undefined || typeof value.checked === 'boolean') &&
+    (value.children === undefined ||
+      (Array.isArray(value.children) && value.children.every((id) => typeof id === 'string')))
+  );
+}
+
+function isNote(value: unknown, id: string): value is Note {
+  return (
+    isRecord(value) &&
+    id.length > 0 &&
+    value.id === id &&
+    isNullableId(value.folderId) &&
+    typeof value.title === 'string' &&
+    (value.icon === undefined || typeof value.icon === 'string') &&
+    Array.isArray(value.blocks) &&
+    value.blocks.every(isBlock) &&
+    Number.isFinite(value.createdAt) &&
+    Number.isFinite(value.updatedAt)
+  );
+}
+
+function isFolder(value: unknown, id: string): value is Folder {
+  return (
+    isRecord(value) &&
+    id.length > 0 &&
+    value.id === id &&
+    isNullableId(value.parentId) &&
+    typeof value.name === 'string' &&
+    Number.isFinite(value.createdAt)
+  );
+}
+
+function isEntityMap<T>(
+  value: unknown,
+  isEntity: (value: unknown, id: string) => value is T,
+): value is Record<string, T> {
+  return isRecord(value) && Object.entries(value).every(([id, entity]) => isEntity(entity, id));
+}
+
+/** Validates the v1 document without dropping records from an invalid snapshot. */
 export function normalizeDocument(raw: unknown): NotickDocument | null {
-  if (!isRecord(raw)) return null;
-  if (typeof raw.version !== 'number') return null;
-  if (raw.version > DOCUMENT_VERSION) return null;
+  if (
+    !isRecord(raw) ||
+    raw.version !== DOCUMENT_VERSION ||
+    !isEntityMap(raw.notes, isNote) ||
+    !isEntityMap(raw.folders, isFolder)
+  ) {
+    return null;
+  }
 
-  const notes = isRecord(raw.notes) ? (raw.notes as Record<string, Note>) : {};
-  const folders = isRecord(raw.folders) ? (raw.folders as Record<string, Folder>) : {};
-
-  return { version: DOCUMENT_VERSION, notes, folders };
+  return { version: DOCUMENT_VERSION, notes: raw.notes, folders: raw.folders };
 }
 
 /** A fresh empty document at the current schema version. */
