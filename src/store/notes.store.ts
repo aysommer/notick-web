@@ -42,74 +42,74 @@ function persist(get: () => NotesState) {
 }
 
 export const useNotesStore = create<NotesState>((set, get) => ({
-    notes: {},
-    folders: {},
-    hydrated: false,
+  notes: {},
+  folders: {},
+  hydrated: false,
 
-    hydrate: (notes, folders) => {
-      set(() => ({ notes, folders, hydrated: true }));
-    },
+  hydrate: (notes, folders) => {
+    set(() => ({ notes, folders, hydrated: true }));
+  },
 
-    createNote: (folderId) => {
-      const now = Date.now();
-      const note: Note = {
-        id: createId(),
-        folderId,
-        title: '',
-        blocks: [],
-        createdAt: now,
-        updatedAt: now,
-      };
-      set((s) => ({ notes: { ...s.notes, [note.id]: note } }));
-      persist(get);
-      return note;
-    },
+  createNote: (folderId) => {
+    const now = Date.now();
+    const note: Note = {
+      id: createId(),
+      folderId,
+      title: '',
+      blocks: [],
+      createdAt: now,
+      updatedAt: now,
+    };
+    set((s) => ({ notes: { ...s.notes, [note.id]: note } }));
+    persist(get);
+    return note;
+  },
 
-    renameNote: (id, title) => {
-      set((s) => {
-        const note = s.notes[id];
-        if (!note) return {};
-        return { notes: { ...s.notes, [id]: { ...note, title, updatedAt: Date.now() } } };
-      });
-      persist(get);
-    },
+  renameNote: (id, title) => {
+    set((s) => {
+      const note = s.notes[id];
+      if (!note) return {};
+      return { notes: { ...s.notes, [id]: { ...note, title, updatedAt: Date.now() } } };
+    });
+    persist(get);
+  },
 
-    deleteNote: (id) => {
-      set((s) => {
-        const { [id]: _removed, ...rest } = s.notes;
-        return { notes: rest };
-      });
-      persist(get);
-    },
+  deleteNote: (id) => {
+    set((s) => {
+      const { [id]: _removed, ...rest } = s.notes;
+      return { notes: rest };
+    });
+    persist(get);
+  },
 
-    createFolder: (name, parentId = null) => {
-      const folder: Folder = { id: createId(), name, parentId, createdAt: Date.now() };
-      set((s) => ({ folders: { ...s.folders, [folder.id]: folder } }));
-      persist(get);
-      return folder;
-    },
+  createFolder: (name, parentId = null) => {
+    const folder: Folder = { id: createId(), name, parentId, createdAt: Date.now() };
+    set((s) => ({ folders: { ...s.folders, [folder.id]: folder } }));
+    persist(get);
+    return folder;
+  },
 
-    renameFolder: (id, name) => {
-      set((s) => {
-        const folder = s.folders[id];
-        if (!folder) return {};
-        return { folders: { ...s.folders, [id]: { ...folder, name } } };
-      });
-      persist(get);
-    },
+  renameFolder: (id, name) => {
+    set((s) => {
+      const folder = s.folders[id];
+      if (!folder) return {};
+      return { folders: { ...s.folders, [id]: { ...folder, name } } };
+    });
+    persist(get);
+  },
 
-    deleteFolder: (id) => {
-      set((s) => {
-        const { [id]: _removed, ...rest } = s.folders;
-        // Orphan notes move to "no folder" instead of being lost.
-        const notes = Object.fromEntries(
-          Object.entries(s.notes).map(([nid, note]) => [
-            nid,
-            note.folderId === id ? { ...note, folderId: null } : note,
-          ]),
-        );
-        return { folders: rest, notes };
-      });
-      persist(get);
-    },
-  }));
+  deleteFolder: (id) => {
+    set((s) => {
+      const { [id]: _removed, ...rest } = s.folders;
+      // Orphan notes move to "no folder" instead of being lost.
+      const notes = Object.fromEntries(
+        Object.entries(s.notes).map(([nid, note]) => [
+          nid,
+          note.folderId === id ? { ...note, folderId: null } : note,
+        ]),
+      );
+      return { folders: rest, notes };
+    });
+    persist(get);
+  },
+}));
