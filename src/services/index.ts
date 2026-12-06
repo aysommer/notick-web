@@ -1,2 +1,9 @@
-export { createLocalStorageAdapter, STORAGE_KEY, type StorageAdapter } from './storage';
+export {
+  createLocalStorageAdapter,
+  createMemoryAdapter,
+  STORAGE_KEY,
+  type StorageAdapter,
+} from './storage';
+export { normalizeDocument, createEmptyDocument } from './document';
+export { createSeedDocument } from './seed';
 export { createId } from './ids';
