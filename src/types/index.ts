@@ -1,0 +1,54 @@
+/**
+ * Domain types — the single source of truth for the data model.
+ * See docs/ROADMAP.md §1.4 for the schema rationale.
+ */
+
+export type BlockType =
+  | 'paragraph'
+  | 'heading1'
+  | 'heading2'
+  | 'heading3'
+  | 'heading4'
+  | 'bulletedList'
+  | 'numberedList'
+  | 'toDoList'
+  | 'toggleList'
+  | 'callout'
+  | 'divider';
+
+export interface Block {
+  id: string;
+  type: BlockType;
+  text: string;
+  /** to-do blocks only */
+  checked?: boolean;
+  /** nested block ids (toggle lists, indentation) */
+  children?: string[];
+}
+
+export interface Note {
+  id: string;
+  folderId: string | null;
+  title: string;
+  /** emoji icon shown in the sidebar */
+  icon?: string;
+  blocks: Block[];
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface Folder {
+  id: string;
+  name: string;
+  parentId: string | null;
+  createdAt: number;
+}
+
+/** The exported JSON shape (F4: export / import). */
+export interface NotickDocument {
+  version: number;
+  notes: Record<string, Note>;
+  folders: Record<string, Folder>;
+}
+
+export const DOCUMENT_VERSION = 1;

@@ -1,0 +1,12 @@
+# dependencies
+node_modules/
+
+# build output
+dist/
+
+# local planning docs (kept outside the repo, see Desktop/notick-docs)
+docs/
+
+# editor & OS
+.DS_Store
+*.local

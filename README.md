@@ -1,0 +1,52 @@
+# notick (web)
+
+A notes app that runs in the browser. Notes are made of blocks and organized into
+folders. Data is stored as JSON in the browser's localStorage; there is no backend
+and no sync.
+
+## Stack
+
+- Vite, TypeScript, SolidJS 1.9
+- daisyUI 5 on Tailwind CSS 4
+- TanStack Router and TanStack Virtual, added in later stages
+- zustand with the `solid-zustand` bridge
+
+Solid 2 and TypeScript 7 upgrades are deferred; see the roadmap (kept outside the
+repository, next to it: `../notick-docs/ROADMAP.md`).
+
+## Getting started
+
+```sh
+npm install
+npm run dev        # dev server
+npm run build      # type-check + production build
+npm run preview    # preview the production build
+npm run lint       # eslint
+npm run format     # prettier --write
+```
+
+## Project structure
+
+Each feature lives in its own folder and exposes its public API through `index.ts`:
+
+```
+src/
+  app/          # app shell, global styles, theme tokens
+  controls/     # reusable primitives: button, icon, tooltip, search-input
+  editor/       # block editor engine (Stage 3)
+  sidebar/      # search, folder tree, note list
+  store/        # zustand stores and persistence
+  services/     # storage adapters, id generation
+  types/        # domain types
+```
+
+A folder is imported only through its `index.ts`; internal files are private.
+
+## Data model
+
+The exported JSON shape is `{ version, notes, folders }`. The `version` field is a
+schema version for future migrations. Types are in `src/types/index.ts`.
+
+## Roadmap
+
+The stage-by-stage plan lives outside the repository: `../notick-docs/ROADMAP.md`.
