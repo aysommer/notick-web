@@ -48,3 +48,9 @@ body {
     sans-serif;
   -webkit-font-smoothing: antialiased;
 }
+
+.notick-block-input {
+  field-sizing: content;
+  resize: none;
+  overflow-wrap: anywhere;
+}

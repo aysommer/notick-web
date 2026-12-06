@@ -1,0 +1,357 @@
+import { createEffect, createMemo, createSignal, For, Show } from 'solid-js';
+import { blockCommands } from '@/blocks';
+import { createId } from '@/services';
+import { useNotesStore } from '@/store';
+import type { Block, BlockType } from '@/types';
+import { BlockInput } from './BlockInput';
+import {
+  changeBlock,
+  getBlockRows,
+  insertAfter,
+  mergeBlocks,
+  moveOut,
+  moveUnder,
+} from './blockTree';
+
+interface Bookmark {
+  id: string;
+  start: number;
+  end: number;
+}
+
+interface Snapshot {
+  blocks: Block[];
+  focus: Bookmark | null;
+}
+
+function makeBlock(type: BlockType = 'paragraph', text = ''): Block {
+  return { id: createId(), type, text };
+}
+
+function getBookmark(id: string, element: HTMLElement): Bookmark {
+  return element instanceof HTMLTextAreaElement
+    ? { id, start: element.selectionStart, end: element.selectionEnd }
+    : { id, start: 0, end: 0 };
+}
+
+export function BlockEditor(props: { noteId: string }) {
+  const notes = useNotesStore((state) => state.notes);
+  const rename = useNotesStore((state) => state.renameNote);
+  const saveBlocks = useNotesStore((state) => state.updateNoteBlocks);
+  const note = () => notes()[props.noteId];
+  const initialBlock = makeBlock();
+  const blocks = createMemo(() => (note()?.blocks.length ? note().blocks : [initialBlock]));
+  const byId = createMemo(() => new Map(blocks().map((block) => [block.id, block])));
+  const [collapsed, setCollapsed] = createSignal(new Set<string>());
+  const rows = createMemo(() => getBlockRows(blocks(), collapsed()));
+  const rowById = createMemo(() => new Map(rows().map((row) => [row.id, row])));
+  const [active, setActive] = createSignal<string | null>(null);
+  const [slashDismissed, setSlashDismissed] = createSignal(false);
+  const [option, setOption] = createSignal(0);
+  const history: Snapshot[] = [];
+  const future: Snapshot[] = [];
+  let typing: { id: string; at: number; end: number } | null = null;
+  let inputBookmark: Bookmark | null = null;
+  let editor: HTMLDivElement;
+
+  const commands = createMemo(() => {
+    const id = active();
+    const block = id === null ? undefined : byId().get(id);
+    if (!block || slashDismissed() || !/^\/[^\n]*$/.test(block.text)) return [];
+    const query = block.text.slice(1).trim().toLowerCase();
+    return blockCommands.filter(({ label }) => label.toLowerCase().includes(query));
+  });
+
+  function expand(id: string) {
+    if (!collapsed().has(id)) return;
+    const next = new Set(collapsed());
+    next.delete(id);
+    setCollapsed(next);
+  }
+
+  function focus(bookmark: Bookmark) {
+    if (!rowById().has(bookmark.id)) {
+      const allRows = new Map(getBlockRows(blocks()).map((row) => [row.id, row]));
+      let parent = allRows.get(bookmark.id)?.parentId ?? null;
+      while (parent !== null) {
+        expand(parent);
+        parent = allRows.get(parent)?.parentId ?? null;
+      }
+    }
+    queueMicrotask(() => {
+      const row = editor.querySelector('[data-block-id="' + CSS.escape(bookmark.id) + '"]');
+      const element = row?.querySelector<HTMLElement>('[data-block-input]');
+      element?.focus();
+      if (element instanceof HTMLTextAreaElement) {
+        element.setSelectionRange(bookmark.start, bookmark.end);
+      }
+    });
+  }
+
+  function commit(next: Block[], before: Bookmark | null, after?: Bookmark, input?: Bookmark) {
+    const now = Date.now();
+    if (
+      !input ||
+      !typing ||
+      now - typing.at > 750 ||
+      typing.id !== input.id ||
+      typing.end !== before?.start
+    ) {
+      history.push({ blocks: blocks(), focus: before });
+      if (history.length > 100) history.shift();
+    }
+    typing = input ? { id: input.id, at: now, end: input.end } : null;
+    future.length = 0;
+    saveBlocks(props.noteId, next);
+    if (after) focus(after);
+  }
+
+  function restore(source: Snapshot[], destination: Snapshot[], current: Bookmark) {
+    typing = null;
+    const snapshot = source.pop();
+    if (!snapshot) return;
+    destination.push({ blocks: blocks(), focus: current });
+    saveBlocks(props.noteId, snapshot.blocks);
+    setSlashDismissed(true);
+    if (snapshot.focus) focus(snapshot.focus);
+    else if (!byId().has(current.id))
+      editor.querySelector<HTMLElement>('[data-block-input]')?.focus();
+  }
+
+  function chooseCommand(id: string, type: BlockType, before: Bookmark) {
+    const row = rowById().get(id);
+    if (!row) return;
+    const next = changeBlock(blocks(), id, {
+      type,
+      text: '',
+      checked: type === 'toDoList' ? false : undefined,
+    });
+    if (type === 'divider') {
+      const paragraph = makeBlock();
+      commit(insertAfter(next, row, paragraph), before, { id: paragraph.id, start: 0, end: 0 });
+    } else {
+      commit(next, before, { id, start: 0, end: 0 });
+    }
+  }
+
+  function onInput(id: string, element: HTMLTextAreaElement) {
+    const block = byId().get(id);
+    const after = getBookmark(id, element);
+    const before = inputBookmark?.id === id ? inputBookmark : after;
+    inputBookmark = null;
+    if (!block || block.text === element.value) return;
+    commit(changeBlock(blocks(), id, { text: element.value }), before, undefined, after);
+    setSlashDismissed(false);
+    setOption(0);
+  }
+
+  function onKeyDown(id: string, event: KeyboardEvent, element: HTMLElement) {
+    if (event.isComposing || event.key === 'Process') return;
+    const block = byId().get(id);
+    const row = rowById().get(id);
+    if (!block || !row) return;
+    const before = getBookmark(id, element);
+    const key = event.key.toLowerCase();
+
+    if ((event.ctrlKey || event.metaKey) && !event.altKey && (key === 'z' || key === 'y')) {
+      event.preventDefault();
+      if (key === 'y' || event.shiftKey) restore(future, history, before);
+      else restore(history, future, before);
+      return;
+    }
+
+    const choices = commands();
+    if (choices.length && !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey) {
+      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        event.preventDefault();
+        const step = event.key === 'ArrowDown' ? 1 : -1;
+        setOption((value) => (value + choices.length + step) % choices.length);
+        return;
+      }
+      if (event.key === 'Enter' || event.key === 'Escape') {
+        event.preventDefault();
+        if (event.key === 'Enter') chooseCommand(id, choices[option()].type, before);
+        else setSlashDismissed(true);
+        return;
+      }
+    }
+
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    const visible = rows();
+    const index = visible.findIndex((entry) => entry.id === id);
+    let previousIndex = index - 1;
+    while (previousIndex >= 0 && visible[previousIndex].parentId !== row.parentId) previousIndex--;
+    const sibling = visible[previousIndex];
+    const previous = sibling === undefined ? undefined : byId().get(sibling.id);
+    const atStart = before.start === 0 && before.end === 0;
+
+    if (event.key === 'Enter' && !event.shiftKey) {
+      event.preventDefault();
+      const type =
+        block.type === 'bulletedList' || block.type === 'numberedList' || block.type === 'toDoList'
+          ? block.type
+          : 'paragraph';
+      const next = makeBlock(type, block.text.slice(before.end));
+      commit(
+        insertAfter(
+          changeBlock(blocks(), id, { text: block.text.slice(0, before.start) }),
+          row,
+          next,
+        ),
+        before,
+        {
+          id: next.id,
+          start: 0,
+          end: 0,
+        },
+      );
+    } else if (event.key === 'Backspace' && !event.shiftKey && atStart) {
+      if (previous && previous.type !== 'divider') {
+        event.preventDefault();
+        commit(mergeBlocks(blocks(), previous, block, row), before, {
+          id: previous.id,
+          start: previous.text.length,
+          end: previous.text.length,
+        });
+      } else if (block.type === 'divider') {
+        event.preventDefault();
+        commit(changeBlock(blocks(), id, { type: 'paragraph' }), before, before);
+      } else if (previous?.type === 'divider' && sibling) {
+        event.preventDefault();
+        const merged = mergeBlocks(blocks(), previous, block, row);
+        commit(
+          changeBlock(merged, previous.id, { type: block.type, checked: block.checked }),
+          before,
+          {
+            id: previous.id,
+            start: 0,
+            end: 0,
+          },
+        );
+      }
+    } else if (event.key === 'Tab') {
+      if (event.shiftKey && row.parentId !== null) {
+        const parent = rowById().get(row.parentId);
+        if (!parent) return;
+        event.preventDefault();
+        commit(moveOut(blocks(), row, parent), before, before);
+      } else if (!event.shiftKey && previous && previous.type !== 'divider') {
+        event.preventDefault();
+        expand(previous.id);
+        commit(moveUnder(blocks(), row, previous), before, before);
+      }
+    } else if (
+      !event.shiftKey &&
+      before.start === before.end &&
+      (event.key === 'ArrowUp' || event.key === 'ArrowDown')
+    ) {
+      const up = event.key === 'ArrowUp';
+      const target = visible[index + (up ? -1 : 1)];
+      if (!target) return;
+      const targetText = byId().get(target.id)?.text ?? '';
+      const offset = up ? targetText.length : 0;
+      const move = () => focus({ id: target.id, start: offset, end: offset });
+      const singleLine =
+        element instanceof HTMLTextAreaElement &&
+        element.scrollHeight <= Math.ceil(parseFloat(getComputedStyle(element).lineHeight));
+      if (singleLine || (up ? atStart : before.end === block.text.length)) {
+        event.preventDefault();
+        move();
+      } else {
+        requestAnimationFrame(() => {
+          if (document.activeElement === element && getBookmark(id, element).start === before.start)
+            move();
+        });
+      }
+    }
+  }
+
+  return (
+    <div
+      ref={(element) => {
+        editor = element;
+      }}
+      class="space-y-1"
+    >
+      <input
+        aria-label="Note title"
+        placeholder="Untitled"
+        class="mb-5 w-full rounded bg-transparent text-4xl font-semibold outline-none"
+        value={note()?.title ?? ''}
+        onInput={(event) => rename(props.noteId, event.currentTarget.value)}
+      />
+      <For each={rows().map(({ id }) => id)}>
+        {(id) => {
+          const block = () => byId().get(id)!;
+          const row = () => rowById().get(id)!;
+          return (
+            <div
+              data-block-id={id}
+              class="relative"
+              style={{ 'padding-inline-start': `min(${row().depth * 24}px, 40%)` }}
+            >
+              <BlockInput
+                block={block()}
+                number={row().number}
+                expanded={!collapsed().has(id)}
+                onFocus={() => {
+                  setActive(id);
+                  setSlashDismissed(false);
+                  setOption(0);
+                }}
+                onBlur={() => {
+                  if (active() === id) setActive(null);
+                  typing = null;
+                  inputBookmark = null;
+                }}
+                onBeforeInput={(element) => {
+                  inputBookmark = getBookmark(id, element);
+                }}
+                onInput={(element) => onInput(id, element)}
+                onKeyDown={(event, element) => onKeyDown(id, event, element)}
+                onCheck={(checked) =>
+                  commit(changeBlock(blocks(), id, { checked }), { id, start: 0, end: 0 })
+                }
+                onToggle={() => {
+                  if (collapsed().has(id)) expand(id);
+                  else setCollapsed(new Set([...collapsed(), id]));
+                }}
+              />
+              <Show when={active() === id && commands().length}>
+                <div
+                  role="group"
+                  aria-label="Insert block"
+                  class="absolute z-10 mt-1 max-h-56 w-52 overflow-y-auto rounded-box border border-base-300 bg-base-100 p-1 shadow-lg"
+                >
+                  <For each={commands()}>
+                    {(command, index) => (
+                      <button
+                        type="button"
+                        class="btn btn-ghost btn-sm w-full justify-start"
+                        classList={{ 'btn-active': index() === option() }}
+                        ref={(element) =>
+                          createEffect(() => {
+                            if (index() === option())
+                              queueMicrotask(() => element.scrollIntoView({ block: 'nearest' }));
+                          })
+                        }
+                        onPointerDown={(event) => event.preventDefault()}
+                        onClick={() => {
+                          const element = document.activeElement;
+                          if (element instanceof HTMLElement)
+                            chooseCommand(id, command.type, getBookmark(id, element));
+                        }}
+                      >
+                        {command.label}
+                      </button>
+                    )}
+                  </For>
+                </div>
+              </Show>
+            </div>
+          );
+        }}
+      </For>
+    </div>
+  );
+}

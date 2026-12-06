@@ -1,5 +1,5 @@
 import { create } from 'solid-zustand';
-import type { Folder, Note, NotickDocument } from '@/types';
+import type { Block, Folder, Note, NotickDocument } from '@/types';
 import { DOCUMENT_VERSION } from '@/types';
 import { createId, createLocalStorageAdapter } from '@/services';
 
@@ -16,6 +16,7 @@ interface NotesState {
   hydrate: (notes: Record<string, Note>, folders: Record<string, Folder>) => void;
   createNote: (folderId: string | null) => Note;
   renameNote: (id: string, title: string) => void;
+  updateNoteBlocks: (id: string, blocks: Block[]) => void;
   deleteNote: (id: string) => void;
   createFolder: (name: string, parentId?: string | null) => Folder;
   renameFolder: (id: string, name: string) => void;
@@ -79,6 +80,14 @@ export const useNotesStore = create<NotesState>((set, get) => ({
       const note = s.notes[id];
       return { notes: { ...s.notes, [id]: { ...note, title, updatedAt: Date.now() } } };
     });
+    persist(get);
+  },
+
+  updateNoteBlocks: (id, blocks) => {
+    const { notes } = get();
+    if (!Object.hasOwn(notes, id)) return;
+    const note = notes[id];
+    set({ notes: { ...notes, [id]: { ...note, blocks, updatedAt: Date.now() } } });
     persist(get);
   },
 

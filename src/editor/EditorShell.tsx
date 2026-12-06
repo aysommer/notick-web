@@ -3,11 +3,8 @@ import { useParams, useNavigate } from '@tanstack/solid-router';
 import { useNotesStore } from '@/store';
 import { Topbar } from '@/app';
 import { Icon } from '@/controls/icon';
+import { BlockEditor } from './BlockEditor';
 
-/**
- * Note route view: breadcrumb + title header, empty state,
- * and the block list region where the real editor lands in Stage 3.
- */
 export function EditorShell() {
   const params = useParams({ from: '/note/$noteId' });
   const navigate = useNavigate();
@@ -42,15 +39,19 @@ export function EditorShell() {
       {/* Content */}
       <div class="flex-1 overflow-y-auto">
         <Show
-          when={note()}
+          keyed
+          when={note()?.id}
           fallback={
             <div class="flex h-full flex-col items-center justify-center text-center">
               <p class="text-sm text-base-content/50">Note not found.</p>
             </div>
           }
         >
-          {/* Block editor region — Stage 3 */}
-          <div class="mx-auto w-full max-w-3xl px-6 py-10" data-editor-root />
+          {(noteId) => (
+            <div class="mx-auto w-full max-w-3xl px-6 py-10" data-editor-root>
+              <BlockEditor noteId={noteId} />
+            </div>
+          )}
         </Show>
       </div>
     </div>
