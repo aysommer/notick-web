@@ -9,7 +9,7 @@ and no sync.
 - Vite, TypeScript, SolidJS 1.9
 - daisyUI 5 on Tailwind CSS 4
 - TanStack Router (code-based routes, lazy chunks)
-- TanStack Virtual, added in Stage 4
+- TanStack Virtual for long sidebar lists and MiniSearch for full-text search
 - zustand with the `solid-zustand` bridge
 
 Solid 2 and TypeScript 7 upgrades are deferred; see the roadmap (kept outside the

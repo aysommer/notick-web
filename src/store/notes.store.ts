@@ -1,7 +1,7 @@
 import { create } from 'solid-zustand';
 import type { Block, Folder, Note, NotickDocument } from '@/types';
 import { DOCUMENT_VERSION } from '@/types';
-import { createId, createLocalStorageAdapter } from '@/services';
+import { canMoveFolder, createId, createLocalStorageAdapter } from '@/services';
 
 /**
  * Notes & folders state (F1). Every mutation queues a debounced write to the
@@ -18,9 +18,12 @@ interface NotesState {
   renameNote: (id: string, title: string) => void;
   updateNoteBlocks: (id: string, blocks: Block[]) => void;
   deleteNote: (id: string) => void;
+  moveNote: (id: string, folderId: string | null) => void;
+  setNoteIcon: (id: string, icon: string | undefined) => void;
   createFolder: (name: string, parentId?: string | null) => Folder;
   renameFolder: (id: string, name: string) => void;
   deleteFolder: (id: string) => void;
+  moveFolder: (id: string, parentId: string | null) => boolean;
 }
 
 const saveMessages = {
@@ -100,6 +103,22 @@ export const useNotesStore = create<NotesState>((set, get) => ({
     persist(get);
   },
 
+  moveNote: (id, folderId) => {
+    const { notes, folders } = get();
+    if (!Object.hasOwn(notes, id) || (folderId !== null && !Object.hasOwn(folders, folderId)))
+      return;
+    if (notes[id].folderId === folderId) return;
+    set({ notes: { ...notes, [id]: { ...notes[id], folderId, updatedAt: Date.now() } } });
+    persist(get);
+  },
+
+  setNoteIcon: (id, icon) => {
+    const { notes } = get();
+    if (!Object.hasOwn(notes, id) || notes[id].icon === icon) return;
+    set({ notes: { ...notes, [id]: { ...notes[id], icon, updatedAt: Date.now() } } });
+    persist(get);
+  },
+
   createFolder: (name, parentId = null) => {
     const folder: Folder = {
       id: createId(),
@@ -119,6 +138,15 @@ export const useNotesStore = create<NotesState>((set, get) => ({
       return { folders: { ...s.folders, [id]: { ...folder, name } } };
     });
     persist(get);
+  },
+
+  moveFolder: (id, parentId) => {
+    const { folders } = get();
+    if (!Object.hasOwn(folders, id) || !canMoveFolder(folders, id, parentId)) return false;
+    if (folders[id].parentId === parentId) return true;
+    set({ folders: { ...folders, [id]: { ...folders[id], parentId } } });
+    persist(get);
+    return true;
   },
 
   deleteFolder: (id) => {

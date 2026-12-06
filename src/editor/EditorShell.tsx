@@ -2,13 +2,15 @@ import { Show } from 'solid-js';
 import { useParams, useNavigate } from '@tanstack/solid-router';
 import { useNotesStore } from '@/store';
 import { Topbar } from '@/app';
-import { Icon } from '@/controls/icon';
+import { folderTrail } from '@/services';
+import { WorkspaceActions } from '@/workspace';
 import { BlockEditor } from './BlockEditor';
 
 export function EditorShell() {
   const params = useParams({ from: '/note/$noteId' });
   const navigate = useNavigate();
   const notes = useNotesStore((s) => s.notes);
+  const folders = useNotesStore((s) => s.folders);
 
   const note = () => {
     const id = params().noteId;
@@ -21,19 +23,13 @@ export function EditorShell() {
       <Topbar
         crumbs={[
           { label: 'notick', onClick: () => navigate({ to: '/' }) },
+          ...folderTrail(folders(), note()?.folderId ?? null).map(({ id, name }) => ({
+            label: name,
+            onClick: () => navigate({ to: '/folder/$folderId', params: { folderId: id } }),
+          })),
           { label: note()?.title || 'Untitled' },
         ]}
-        actions={
-          <>
-            <span class="badge badge-ghost badge-sm ml-1 gap-1 text-xs">
-              <Icon name="file-text" size={10} />
-              Private
-            </span>
-            <button class="btn btn-ghost btn-xs btn-square" aria-label="More actions" disabled>
-              <Icon name="more-horizontal" size={14} />
-            </button>
-          </>
-        }
+        actions={<Show when={note()}>{(item) => <WorkspaceActions item={item()} />}</Show>}
       />
 
       {/* Content */}

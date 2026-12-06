@@ -14,6 +14,8 @@
   },
   "dependencies": {
     "@tanstack/solid-router": "^1.170.44",
+    "@tanstack/solid-virtual": "^3.13.59",
+    "minisearch": "^7.2.0",
     "solid-js": "^1.9.20",
     "solid-zustand": "^2.0.0",
     "zustand": "^5.1.0"

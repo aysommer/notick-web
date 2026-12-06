@@ -1,132 +1,200 @@
-import { For, Show } from 'solid-js';
-import { useNavigate } from '@tanstack/solid-router';
-import { useNotesStore, useUiStore } from '@/store';
-import { SearchInput } from '@/controls/search-input';
+import { createEffect, createMemo, createSignal, on, onCleanup, onMount, Show } from 'solid-js';
+import { Link, useParams } from '@tanstack/solid-router';
 import { Icon } from '@/controls/icon';
+import { SearchInput } from '@/controls/search-input';
+import { createNoteSearch, folderTrail } from '@/services';
+import { useNotesStore, useUiStore } from '@/store';
+import { NewFolderButton, NewNoteButton } from '@/workspace';
+import { SidebarList } from './SidebarList';
+import { sidebarTree, type SidebarRow } from './sidebarRows';
 
-/**
- * Left sidebar shell (F6): search, primary actions, folder tree,
- * note list, footer. Interactivity lands in Stage 4; this is the layout
- * skeleton that matches the screenshots.
- */
+const rowClass =
+  'flex h-8 min-w-0 flex-1 items-center gap-2 rounded px-2 text-left text-sm hover:bg-base-300/50 aria-[current=page]:bg-base-300';
+
 export function Sidebar() {
-  const navigate = useNavigate();
-  const sidebarOpen = useUiStore((s) => s.sidebarOpen);
-  const toggleSidebar = useUiStore((s) => s.toggleSidebar);
-  const notes = useNotesStore((s) => s.notes);
-  const folders = useNotesStore((s) => s.folders);
-  const createNote = useNotesStore((s) => s.createNote);
+  const params = useParams({ strict: false });
+  const sidebarOpen = useUiStore((state) => state.sidebarOpen);
+  const toggleSidebar = useUiStore((state) => state.toggleSidebar);
+  const searchQuery = useUiStore((state) => state.searchQuery);
+  const setSearchQuery = useUiStore((state) => state.setSearchQuery);
+  const notes = useNotesStore((state) => state.notes);
+  const folders = useNotesStore((state) => state.folders);
+  const [expanded, setExpanded] = createSignal(new Set<string>());
+  const [indexRevision, setIndexRevision] = createSignal(0);
+  const search = createNoteSearch(useNotesStore.getState().notes);
+  let searchContainer: HTMLDivElement | undefined;
 
-  const noteList = () => Object.values(notes());
+  const unsubscribe = useNotesStore.subscribe((next, previous) => {
+    if (next.notes !== previous.notes && search.update(previous.notes, next.notes)) {
+      setIndexRevision((revision) => revision + 1);
+    }
+  });
+  onCleanup(unsubscribe);
 
-  const openNote = (noteId: string) => navigate({ to: '/note/$noteId', params: { noteId } });
+  const activeFolder = createMemo(() => {
+    const { folderId, noteId } = params();
+    if (folderId && Object.hasOwn(folders(), folderId)) return folderId;
+    if (noteId && Object.hasOwn(notes(), noteId)) {
+      const id = notes()[noteId].folderId;
+      if (id !== null && Object.hasOwn(folders(), id)) return id;
+    }
+    return null;
+  });
 
-  const openFolder = (folderId: string) =>
-    navigate({ to: '/folder/$folderId', params: { folderId } });
+  createEffect(
+    on(
+      () => [params().noteId, activeFolder()] as const,
+      ([, folder]) => {
+        const trail = folderTrail(folders(), folder);
+        if (trail.length)
+          setExpanded((current) => new Set([...current, ...trail.map(({ id }) => id)]));
+      },
+    ),
+  );
 
-  const handleNewNote = () => {
-    const note = createNote(null);
-    openNote(note.id);
-  };
+  const query = () => searchQuery().trim();
+  const searchIds = createMemo(() => {
+    indexRevision();
+    return query() ? search.search(query()) : [];
+  });
+  const rows = createMemo<SidebarRow[]>(() => {
+    if (!query()) return sidebarTree(folders(), notes(), expanded());
+    const prefix = query().toLocaleLowerCase();
+    const records = notes();
+    return [
+      ...Object.values(folders())
+        .filter(({ name }) => name.toLocaleLowerCase().startsWith(prefix))
+        .map((item) => ({ kind: 'folder' as const, item, depth: 0, hasChildren: false })),
+      ...searchIds()
+        .filter((id) => Object.hasOwn(records, id))
+        .map((id) => ({ kind: 'note' as const, item: records[id], depth: 0 })),
+    ];
+  });
+
+  function toggleFolder(id: string) {
+    setExpanded((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
+  function shortcut(event: KeyboardEvent) {
+    if (
+      event.isComposing ||
+      !(event.ctrlKey || event.metaKey) ||
+      event.altKey ||
+      event.key.toLowerCase() !== 'k'
+    )
+      return;
+    event.preventDefault();
+    if (!sidebarOpen()) toggleSidebar();
+    queueMicrotask(() => searchContainer?.querySelector('input')?.focus());
+  }
+
+  onMount(() => window.addEventListener('keydown', shortcut));
+  onCleanup(() => window.removeEventListener('keydown', shortcut));
 
   return (
-    <Show when={sidebarOpen()} fallback={<CollapsedRail onExpand={() => toggleSidebar()} />}>
-      <aside class="flex h-full w-60 shrink-0 flex-col border-r border-base-300/60 bg-base-200/50">
-        {/* Top row: sidebar toggle + new note actions */}
-        <div class="flex items-center justify-between px-3 pt-3">
+    <Show
+      when={sidebarOpen()}
+      fallback={
+        <div class="flex h-full w-10 shrink-0 flex-col items-center border-r border-base-300/60 bg-base-200/50 pt-3">
           <button
+            type="button"
             class="btn btn-ghost btn-xs btn-square"
-            aria-label="Collapse sidebar"
-            onClick={() => toggleSidebar()}
+            aria-label="Expand sidebar"
+            onClick={toggleSidebar}
           >
             <Icon name="panel-left" size={14} />
           </button>
-          <div class="flex items-center gap-1">
-            <button
-              class="btn btn-ghost btn-xs btn-square"
-              aria-label="New note"
-              onClick={handleNewNote}
-            >
-              <Icon name="file-text" size={14} />
-            </button>
-            <button class="btn btn-ghost btn-xs btn-square" aria-label="New page" disabled>
-              <Icon name="plus" size={14} />
-            </button>
-          </div>
         </div>
-
-        {/* Search */}
-        <div class="px-3 pt-3">
-          <SearchInput aria-label="Search notes" disabled />
-        </div>
-
-        {/* Note list (flat for now; folder grouping in Stage 4) */}
-        <nav class="mt-4 flex-1 overflow-y-auto px-2">
-          <Show
-            when={noteList().length > 0}
-            fallback={
-              <p class="px-3 py-2 text-xs text-base-content/40">
-                No notes yet — create one to get started.
-              </p>
-            }
-          >
-            <For each={noteList()}>
-              {(note) => (
-                <button
-                  class="flex w-full items-center gap-2 rounded px-3 py-1.5 text-left text-sm hover:bg-base-300/50"
-                  onClick={() => openNote(note.id)}
-                >
-                  <span class="shrink-0">{note.icon ?? '📄'}</span>
-                  <span class="truncate">{note.title || 'Untitled'}</span>
-                </button>
-              )}
-            </For>
-          </Show>
-
-          <Show when={Object.keys(folders()).length > 0}>
-            <p class="px-3 pt-4 text-[11px] font-medium uppercase tracking-wide text-base-content/40">
-              Private
-            </p>
-            <For each={Object.values(folders())}>
-              {(folder) => (
-                <button
-                  class="flex w-full items-center gap-2 rounded px-3 py-1.5 text-left text-sm hover:bg-base-300/50"
-                  onClick={() => openFolder(folder.id)}
-                >
-                  <Icon name="folder" size={14} />
-                  <span class="truncate">{folder.name}</span>
-                </button>
-              )}
-            </For>
-          </Show>
-        </nav>
-
-        {/* Footer */}
-        <div class="border-t border-base-300/60 px-3 py-2">
+      }
+    >
+      <aside class="flex h-full w-60 max-w-[60vw] shrink-0 flex-col border-r border-base-300/60 bg-base-200/50">
+        <div class="flex items-center justify-between px-3 pt-3">
           <button
-            class="btn btn-ghost btn-xs w-full justify-start gap-2 text-base-content/60"
-            disabled
+            type="button"
+            class="btn btn-ghost btn-xs btn-square"
+            aria-label="Collapse sidebar"
+            onClick={toggleSidebar}
           >
-            <Icon name="plus" size={14} />
-            Add new
+            <Icon name="panel-left" size={14} />
           </button>
+          <NewNoteButton folderId={activeFolder()} iconOnly />
+        </div>
+        <div
+          class="px-3 pt-3"
+          ref={(element) => {
+            searchContainer = element;
+          }}
+        >
+          <SearchInput
+            aria-label="Search notes and folders"
+            placeholder="Search"
+            hint="Ctrl+K"
+            value={searchQuery()}
+            onInput={(event) => setSearchQuery(event.currentTarget.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Escape' && searchQuery()) setSearchQuery('');
+              if (event.key === 'ArrowDown') {
+                event.preventDefault();
+                searchContainer?.parentElement
+                  ?.querySelector<HTMLElement>('[data-row-link]')
+                  ?.focus();
+              }
+            }}
+          />
+        </div>
+        <SidebarList
+          rows={rows()}
+          filter={query()}
+          emptyMessage={query() ? 'No matching notes or folders.' : 'No notes or folders yet.'}
+        >
+          {(row) =>
+            row.kind === 'folder' ? (
+              <>
+                <Show when={row.hasChildren}>
+                  <button
+                    type="button"
+                    class="btn btn-ghost btn-xs btn-square"
+                    aria-label={`Toggle ${row.item.name}`}
+                    aria-expanded={expanded().has(row.item.id)}
+                    onClick={() => toggleFolder(row.item.id)}
+                  >
+                    <span aria-hidden="true">{expanded().has(row.item.id) ? '▾' : '▸'}</span>
+                  </button>
+                </Show>
+                <Link
+                  to="/folder/$folderId"
+                  params={{ folderId: row.item.id }}
+                  class={rowClass}
+                  data-row-link
+                >
+                  <Icon name="folder" class="shrink-0" size={14} />
+                  <span class="truncate">{row.item.name}</span>
+                </Link>
+              </>
+            ) : (
+              <Link
+                to="/note/$noteId"
+                params={{ noteId: row.item.id }}
+                class={rowClass}
+                data-row-link
+              >
+                <span class="shrink-0" aria-hidden="true">
+                  {row.item.icon ?? '📄'}
+                </span>
+                <span class="truncate">{row.item.title || 'Untitled'}</span>
+              </Link>
+            )
+          }
+        </SidebarList>
+        <div class="border-t border-base-300/60 px-3 py-2">
+          <NewFolderButton parentId={null} class="btn btn-ghost btn-sm w-full justify-start" />
         </div>
       </aside>
     </Show>
-  );
-}
-
-/** Thin rail shown while the sidebar is collapsed; expands it on click. */
-function CollapsedRail(props: { onExpand: () => void }) {
-  return (
-    <div class="flex h-full w-10 shrink-0 flex-col items-center border-r border-base-300/60 bg-base-200/50 pt-3">
-      <button
-        class="btn btn-ghost btn-xs btn-square"
-        aria-label="Expand sidebar"
-        onClick={props.onExpand}
-      >
-        <Icon name="panel-left" size={14} />
-      </button>
-    </div>
   );
 }
