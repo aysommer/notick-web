@@ -88,9 +88,7 @@ function isTrashEntry(value: unknown): value is TrashEntry {
     isEntityMap(value.notes, isNote) &&
     isEntityMap(value.folders, isFolder) &&
     (value.target.kind === 'note'
-      ? Object.hasOwn(value.notes, value.target.id) &&
-        Object.keys(value.notes).length === 1 &&
-        Object.keys(value.folders).length === 0
+      ? Object.hasOwn(value.notes, value.target.id)
       : Object.hasOwn(value.folders, value.target.id))
   );
 }

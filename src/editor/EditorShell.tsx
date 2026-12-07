@@ -3,7 +3,7 @@ import { Show } from 'solid-js';
 import { useParams, useNavigate } from '@tanstack/solid-router';
 import { useNotesStore } from '@/store';
 import { Topbar } from '@/app';
-import { folderTrail } from '@/services';
+import { folderTrail, pageLocations } from '@/services';
 import { openWorkspaceContext, WorkspaceActions } from '@/workspace';
 import { BlockEditor } from './BlockEditor';
 
@@ -23,11 +23,15 @@ export function EditorShell() {
     <div class="flex h-full min-w-0 flex-1 flex-col">
       <Topbar
         crumbs={[
-          { label: 'notick', onClick: () => navigate({ to: '/' }) },
-          ...folderTrail(folders(), note()?.folderId ?? null).map(({ id, name }) => ({
-            label: name,
-            onClick: () => navigate({ to: '/folder/$folderId', params: { folderId: id } }),
-          })),
+          ...folderTrail(pageLocations(folders(), notes()), note()?.folderId ?? null).map(
+            ({ id, name, kind }) => ({
+              label: name || t('Untitled'),
+              onClick: () =>
+                kind === 'note'
+                  ? navigate({ to: '/note/$noteId', params: { noteId: id } })
+                  : navigate({ to: '/folder/$folderId', params: { folderId: id } }),
+            }),
+          ),
           { label: note()?.title || t('Untitled') },
         ]}
         actions={
@@ -49,7 +53,10 @@ export function EditorShell() {
           }
         >
           {(noteId) => (
-            <div class="mx-auto w-full max-w-3xl px-3 py-5 sm:px-6 sm:py-10" data-editor-root>
+            <div
+              class="notick-editor mx-auto w-full max-w-3xl py-5 pe-3 sm:py-10 sm:pe-6"
+              data-editor-root
+            >
               <BlockEditor noteId={noteId} />
             </div>
           )}

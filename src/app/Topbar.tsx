@@ -14,7 +14,7 @@ export interface TopbarProps {
  */
 export function Topbar(props: TopbarProps) {
   return (
-    <header class="flex min-h-11 shrink-0 items-center gap-2 border-b border-base-300/40 bg-base-100 px-2 sm:px-4">
+    <header class="flex min-h-11 shrink-0 items-center gap-2 bg-base-100 px-2 sm:px-4">
       <nav class="flex min-w-0 items-center gap-1.5 text-sm" aria-label={t('Breadcrumb')}>
         {props.crumbs?.map((crumb, i) => (
           <>
@@ -36,7 +36,9 @@ export function Topbar(props: TopbarProps) {
                 {crumb.label}
               </button>
             ) : (
-              <span class="min-w-0 truncate font-medium">{crumb.label}</span>
+              <span aria-current="page" class="min-w-0 truncate font-medium">
+                {crumb.label}
+              </span>
             )}
           </>
         ))}

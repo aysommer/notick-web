@@ -4,6 +4,7 @@ import { DOCUMENT_VERSION } from '@/types';
 import {
   canCreateFolder,
   canMoveFolder,
+  pageLocations,
   createId,
   createIndexedDbAdapter,
   type SaveResult,
@@ -28,13 +29,12 @@ interface NotesState {
   dropItem: (target: WorkspaceTarget, drop: ItemDrop) => boolean;
   restoreItem: (target: WorkspaceTarget) => void;
   purgeTrash: (target?: WorkspaceTarget) => void;
-  createNote: (folderId: string | null) => Note;
+  createNote: (folderId: string | null) => Note | undefined;
   renameNote: (id: string, title: string) => void;
   updateNoteBlocks: (id: string, blocks: Block[]) => void;
   deleteNote: (id: string) => void;
-  moveNote: (id: string, folderId: string | null) => void;
+  moveNote: (id: string, folderId: string | null) => boolean;
   setNoteIcon: (id: string, icon: string | undefined) => void;
-  createFolder: (name: string, parentId?: string | null) => Folder | undefined;
   renameFolder: (id: string, name: string) => void;
   deleteFolder: (id: string) => void;
   moveFolder: (id: string, parentId: string | null) => boolean;
@@ -111,10 +111,11 @@ export const useNotesStore = create<NotesState>((set, get) => ({
   },
 
   createNote: (folderId) => {
+    if (!canCreateFolder(pageLocations(get().folders, get().notes), folderId)) return;
     const now = Date.now();
     const note: Note = {
       id: createId(),
-      folderId: folderId !== null && Object.hasOwn(get().folders, folderId) ? folderId : null,
+      folderId,
       title: '',
       blocks: [],
       createdAt: now,
@@ -148,11 +149,12 @@ export const useNotesStore = create<NotesState>((set, get) => ({
 
   moveNote: (id, folderId) => {
     const { notes, folders } = get();
-    if (!Object.hasOwn(notes, id) || (folderId !== null && !Object.hasOwn(folders, folderId)))
-      return;
-    if (notes[id].folderId === folderId) return;
+    if (!Object.hasOwn(notes, id) || !canMoveFolder(pageLocations(folders, notes), id, folderId))
+      return false;
+    if (notes[id].folderId === folderId) return true;
     set({ notes: { ...notes, [id]: { ...notes[id], folderId, updatedAt: Date.now() } } });
     persist(get);
+    return true;
   },
 
   setNoteIcon: (id, icon) => {
@@ -160,21 +162,6 @@ export const useNotesStore = create<NotesState>((set, get) => ({
     if (!Object.hasOwn(notes, id) || notes[id].icon === icon) return;
     set({ notes: { ...notes, [id]: { ...notes[id], icon, updatedAt: Date.now() } } });
     persist(get);
-  },
-
-  createFolder: (name, parentId = null) => {
-    if (!canCreateFolder(get().folders, parentId)) return;
-    const now = Date.now();
-    const folder: Folder = {
-      id: createId(),
-      name,
-      parentId,
-      createdAt: now,
-      updatedAt: now,
-    };
-    set((s) => ({ folders: { ...s.folders, [folder.id]: folder } }));
-    persist(get);
-    return folder;
   },
 
   renameFolder: (id, name) => {
@@ -188,7 +175,11 @@ export const useNotesStore = create<NotesState>((set, get) => ({
 
   moveFolder: (id, parentId) => {
     const { folders } = get();
-    if (!Object.hasOwn(folders, id) || !canMoveFolder(folders, id, parentId)) return false;
+    if (
+      !Object.hasOwn(folders, id) ||
+      !canMoveFolder(pageLocations(folders, get().notes), id, parentId)
+    )
+      return false;
     if (folders[id].parentId === parentId) return true;
     set({ folders: { ...folders, [id]: { ...folders[id], parentId, updatedAt: Date.now() } } });
     persist(get);
@@ -215,11 +206,11 @@ export const useNotesStore = create<NotesState>((set, get) => ({
     const folders = { ...state.folders, ...entry.folders };
     if (target.kind === 'folder') {
       const root = entry.folders[target.id];
-      if (!canMoveFolder(folders, root.id, root.parentId))
+      if (!canMoveFolder(pageLocations(folders, notes), root.id, root.parentId))
         folders[root.id] = { ...root, parentId: null };
     } else {
       const note = entry.notes[target.id];
-      if (note.folderId !== null && !Object.hasOwn(folders, note.folderId))
+      if (!canMoveFolder(pageLocations(folders, notes), note.id, note.folderId))
         notes[note.id] = { ...note, folderId: null };
     }
     set({ notes, folders, trash: state.trash.filter((item) => item !== entry) });

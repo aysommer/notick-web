@@ -31,14 +31,14 @@ function AppShell() {
   });
 
   return (
-    <div class="flex h-dvh w-full flex-col overflow-hidden bg-base-100 text-base-content">
+    <div class="flex h-dvh w-full flex-col overflow-hidden bg-[var(--notick-shell)] text-base-content">
       <AppHeader />
       <WorkspaceItemContext />
       <ContextMenuHost />
       <div class="relative flex min-h-0 flex-1 overflow-hidden">
         <Sidebar />
         <main
-          class="relative flex h-full min-w-0 flex-1 flex-col bg-base-100"
+          class="relative flex h-full min-w-0 flex-1 flex-col overflow-hidden rounded-tl-2xl bg-base-100"
           inert={compact() && sidebarOpen()}
         >
           <Show when={saveError()}>

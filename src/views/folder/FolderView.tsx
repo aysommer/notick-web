@@ -4,14 +4,9 @@ import { For, Show } from 'solid-js';
 import { Link, useNavigate, useParams } from '@tanstack/solid-router';
 import { Topbar } from '@/app';
 import { Icon } from '@/controls/icon';
-import { folderTrail, orderedItems } from '@/services';
+import { folderTrail, orderedItems, pageLocations } from '@/services';
 import { useNotesStore } from '@/store';
-import {
-  NewFolderButton,
-  NewNoteButton,
-  openWorkspaceContext,
-  WorkspaceActions,
-} from '@/workspace';
+import { NewNoteButton, openWorkspaceContext, WorkspaceActions } from '@/workspace';
 
 export function FolderView() {
   const params = useParams({ from: '/folder/$folderId' });
@@ -36,12 +31,14 @@ export function FolderView() {
     <div class="flex h-full min-w-0 flex-1 flex-col">
       <Topbar
         crumbs={[
-          { label: 'notick', onClick: () => navigate({ to: '/' }) },
-          ...folderTrail(folders(), folder()?.parentId ?? null)
+          ...folderTrail(pageLocations(folders(), notes()), folder()?.parentId ?? null)
             .filter(({ id }) => id !== folder()?.id)
-            .map(({ id, name }) => ({
-              label: name,
-              onClick: () => navigate({ to: '/folder/$folderId', params: { folderId: id } }),
+            .map(({ id, name, kind }) => ({
+              label: name || t('Untitled'),
+              onClick: () =>
+                kind === 'note'
+                  ? navigate({ to: '/note/$noteId', params: { noteId: id } })
+                  : navigate({ to: '/folder/$folderId', params: { folderId: id } }),
             })),
           { label: folder()?.name ?? t('Page') },
         ]}
@@ -50,7 +47,6 @@ export function FolderView() {
             {(item) => (
               <>
                 <NewNoteButton folderId={item().id} />
-                <NewFolderButton parentId={item().id} />
                 <WorkspaceActions item={item()} onContextMenu={openWorkspaceContext} />
               </>
             )}

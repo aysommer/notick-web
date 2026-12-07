@@ -531,40 +531,42 @@ export function BlockEditor(props: { noteId: string }) {
                   />
                 )}
               </Show>
-              <div class="flex items-start gap-1">
-                <button
-                  type="button"
-                  class="btn btn-ghost btn-xs btn-square notick-touch-square notick-block-control text-base-content/70"
-                  aria-label={t('Add block')}
-                  aria-expanded={picker() === id}
-                  onPointerDown={(event) => event.preventDefault()}
-                  onClick={() => openPicker(id)}
-                >
-                  <Icon name="plus" size={16} />
-                </button>
-                <button
-                  type="button"
-                  draggable={true}
-                  class="btn btn-ghost btn-xs btn-square notick-touch-square notick-block-control notick-block-handle cursor-grab"
-                  aria-label={t('Block actions')}
-                  aria-expanded={blockActions() === id}
-                  onClick={() => setBlockActions((current) => (current === id ? undefined : id))}
-                  title={t('Drag or use the up and down arrow keys')}
-                  onDragStart={(event) => {
-                    if (!event.dataTransfer) return;
-                    event.dataTransfer.effectAllowed = 'move';
-                    event.dataTransfer.setData('application/x-notick-block', id);
-                    setBlockActions(undefined);
-                    setDragged(id);
-                  }}
-                  onDragEnd={() => {
-                    setDragged(undefined);
-                    setDropTarget(undefined);
-                  }}
-                  onKeyDown={(event) => moveWithKeyboard(id, event)}
-                >
-                  <Icon name="grip" size={14} />
-                </button>
+              <div class="relative flex items-start">
+                <div class="notick-block-gutter absolute end-full top-0 flex items-start gap-1 pe-1">
+                  <button
+                    type="button"
+                    class="btn btn-ghost btn-xs btn-square notick-touch-square notick-block-control text-base-content/70"
+                    aria-label={t('Add block')}
+                    aria-expanded={picker() === id}
+                    onPointerDown={(event) => event.preventDefault()}
+                    onClick={() => openPicker(id)}
+                  >
+                    <Icon name="plus" size={16} />
+                  </button>
+                  <button
+                    type="button"
+                    draggable={true}
+                    class="btn btn-ghost btn-xs btn-square notick-touch-square notick-block-control notick-block-handle cursor-grab"
+                    aria-label={t('Block actions')}
+                    aria-expanded={blockActions() === id}
+                    onClick={() => setBlockActions((current) => (current === id ? undefined : id))}
+                    title={t('Drag or use the up and down arrow keys')}
+                    onDragStart={(event) => {
+                      if (!event.dataTransfer) return;
+                      event.dataTransfer.effectAllowed = 'move';
+                      event.dataTransfer.setData('application/x-notick-block', id);
+                      setBlockActions(undefined);
+                      setDragged(id);
+                    }}
+                    onDragEnd={() => {
+                      setDragged(undefined);
+                      setDropTarget(undefined);
+                    }}
+                    onKeyDown={(event) => moveWithKeyboard(id, event)}
+                  >
+                    <Icon name="grip" size={14} />
+                  </button>
+                </div>
                 <BlockInput
                   block={block()}
                   number={row().number}
@@ -597,7 +599,7 @@ export function BlockEditor(props: { noteId: string }) {
               </div>
               <Show when={blockActions() === id}>
                 <div
-                  class="absolute left-0 z-20 mt-1 flex w-52 max-w-full flex-col rounded-box border border-base-300 bg-base-100 p-1 shadow-lg"
+                  class="absolute left-0 z-20 mt-1 flex w-52 max-w-full flex-col rounded-box bg-[var(--notick-panel)] p-1 shadow-lg"
                   aria-label={t('Block actions')}
                   onKeyDown={(event) => {
                     if (event.key === 'Escape') {
@@ -629,7 +631,7 @@ export function BlockEditor(props: { noteId: string }) {
                 <div
                   role="group"
                   aria-label={t('Insert block')}
-                  class="absolute left-0 z-10 mt-1 ml-7 max-h-56 w-52 max-w-[calc(100%-2rem)] overflow-y-auto rounded-box border border-base-300 bg-base-100 p-1 shadow-lg"
+                  class="absolute left-0 z-10 mt-1 max-h-56 w-52 max-w-[calc(100%-2rem)] overflow-y-auto rounded-box bg-[var(--notick-panel)] p-1 shadow-lg"
                 >
                   <For each={commands()}>
                     {(command, index) => (

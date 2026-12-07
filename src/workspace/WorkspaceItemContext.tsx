@@ -10,7 +10,7 @@ const [request, setRequest] = createSignal<{ target: WorkspaceTarget; action: Ac
 export function openWorkspaceContext(event: MouseEvent | KeyboardEvent, target: WorkspaceTarget) {
   openContextMenu(
     event,
-    t(target.kind === 'note' ? 'More page actions' : 'More page actions'),
+    t('More page actions'),
     operations(target.kind).map((action) => ({
       ...operationInfo(action),
       run: () => setRequest({ target, action }),

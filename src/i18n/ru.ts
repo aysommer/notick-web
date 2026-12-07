@@ -92,7 +92,7 @@ export const russian: Record<string, string> = {
   'Download recovery JSON': 'Скачать JSON для восстановления',
   'Could not open this page.': 'Не удалось открыть страницу.',
   'Try again': 'Повторить',
-  'New page with subpages': 'Новая страница с вложенными страницами',
+  'New subpage': 'Новая вложенная страница',
   'New page': 'Новая страница',
   'Page title': 'Заголовок страницы',
   'Page not found.': 'Страница не найдена.',

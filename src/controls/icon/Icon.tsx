@@ -12,6 +12,7 @@ const PATHS: Record<string, string> = {
   'panel-left': 'M3 3h18v18H3V3m6 0v18', // simplified sidebar toggle
   trash: 'M3 6h18M8 6V3h8v3m3 0-1 15H6L5 6m5 4v7m4-7v7',
   edit: 'M12 20h9M16 4l4 4L9 19l-5 1 1-5L16 4Z',
+  'chevron-right': 'm9 6 6 6-6 6',
   'arrow-up': 'M12 19V5m-6 6 6-6 6 6',
   'arrow-down': 'M12 5v14m-6-6 6 6 6-6',
   indent: 'M12 5h9m-9 7h9m-9 7h9M4 8l4 4-4 4',

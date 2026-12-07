@@ -101,15 +101,23 @@ test('rejects stale edits and offers a recovery download when the stale tab relo
 
 test('round-trips JSON and keeps the workspace when a backup is invalid', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('button', { name: 'New page with subpages' }).click();
+  await newNote(page);
+  await noteTitle(page).fill('Projects');
   const dialog = page.getByRole('dialog');
-  await dialog.getByLabel('Page title').fill('Projects');
-  await dialog.getByRole('button', { name: 'Create' }).click();
-  await expect(page).toHaveURL(/\/folder\/[^/]+$/);
-
-  await page.getByRole('main').getByRole('button', { name: 'New page', exact: true }).click();
+  const sidebar = page.getByRole('navigation', { name: 'Workspace' });
+  const projects = sidebar.locator('[data-sidebar-row]').filter({
+    has: page.getByRole('link', { name: 'Projects' }),
+  });
+  await projects.hover();
+  await projects.getByRole('button', { name: 'New subpage' }).click();
   await expect(noteTitle(page)).toBeVisible();
   await noteTitle(page).fill('Plan 📚');
+  const trail = page.getByRole('navigation', { name: 'Breadcrumb' });
+  await expect(trail).toHaveText('Projects/Plan 📚');
+  await projects.getByRole('button', { name: 'Toggle Projects' }).click();
+  await expect(sidebar.getByRole('link', { name: 'Plan 📚' })).toHaveCount(0);
+  await projects.getByRole('button', { name: 'Toggle Projects' }).click();
+  await expect(sidebar.getByRole('link', { name: 'Plan 📚' })).toBeVisible();
   const url = page.url();
   const block = page.getByRole('textbox', { name: 'Text', exact: true });
   await block.fill('First block');
@@ -149,6 +157,17 @@ test('round-trips JSON and keeps the workspace when a backup is invalid', async 
   await expect(noteTitle(page)).toHaveValue('Plan 📚');
   await expect(block.first()).toHaveValue('First block');
   await expect(block.last()).toHaveValue('Second block');
+
+  await projects.getByRole('link', { name: 'Projects' }).click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Delete' }).click();
+  await dialog.getByRole('button', { name: 'Delete', exact: true }).click();
+  await expect(sidebar.getByRole('link', { name: 'Plan 📚' })).toHaveCount(0);
+  await page.getByRole('link', { name: 'Trash', exact: true }).click();
+  await page.reload();
+  await page.getByRole('button', { name: 'Restore' }).click();
+  await page.goto(url);
+  await expect(noteTitle(page)).toHaveValue('Plan 📚');
+  await expect(trail).toHaveText('Projects/Plan 📚');
 });
 
 test('finds edited block text and reopens the note from search results', async ({ page }) => {

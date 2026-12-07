@@ -27,7 +27,7 @@ const folderFixture: NotickDocument = {
   },
 };
 
-test('prevents creating level 11 and moving a subtree beyond level 10', async ({ page }) => {
+test('preserves the legacy hierarchy depth limit when moving a subtree', async ({ page }) => {
   const folders = { ...folderFixture.folders };
   let parentId = null as string | null;
   for (let level = 1; level <= 10; level++) {
@@ -43,7 +43,7 @@ test('prevents creating level 11 and moving a subtree beyond level 10', async ({
   );
   await page.goto('/folder/depth-10');
   const main = page.getByRole('main');
-  await expect(main.getByRole('button', { name: 'New page with subpages' })).toBeDisabled();
+  await expect(main.getByRole('button', { name: 'New subpage' })).toBeEnabled();
   await page.goto('/folder/branch');
   await main.getByLabel('More page actions').click();
   await main.getByRole('button', { name: 'Move' }).click();
@@ -55,7 +55,7 @@ test('prevents creating level 11 and moving a subtree beyond level 10', async ({
   await page.getByRole('dialog').getByRole('button', { name: 'Move' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await page.goto('/folder/leaf');
-  await expect(main.getByRole('button', { name: 'New page with subpages' })).toBeDisabled();
+  await expect(main.getByRole('button', { name: 'New subpage' })).toBeEnabled();
 });
 
 test('inserts internal folder and note links and copies an item URL', async ({ page, context }) => {

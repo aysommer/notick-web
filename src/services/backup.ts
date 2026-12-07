@@ -1,5 +1,5 @@
 import { t } from '@/i18n';
-import { folderTrail, MAX_FOLDER_LEVELS } from './folders';
+import { folderTrail, MAX_FOLDER_LEVELS, pageLocations } from './folders';
 import { DOCUMENT_VERSION, type Block, type NotickDocument } from '@/types';
 import { normalizeDocument } from './document';
 
@@ -55,33 +55,18 @@ export function parseBackup(text: string): NotickDocument {
   const doc = normalizeDocument(raw);
   if (doc === null) throw new Error('The file is missing required page or block fields.');
 
-  const folders = Object.values(doc.folders);
-  const knownFolder = (id: string | null) => id === null || Object.hasOwn(doc.folders, id);
+  const locations = pageLocations(doc.folders, doc.notes);
+  const pages = Object.values(locations);
   if (
-    folders.some(({ parentId }) => !knownFolder(parentId)) ||
-    hasCycle(new Map(folders.map(({ id, parentId }) => [id, parentId]))) ||
-    Object.values(doc.notes).some(({ folderId }) => !knownFolder(folderId))
+    pages.some(({ parentId }) => parentId !== null && !Object.hasOwn(locations, parentId)) ||
+    hasCycle(new Map(pages.map(({ id, parentId }) => [id, parentId])))
   ) {
     throw new Error('The backup contains missing or circular page references.');
   }
-
-  const depths = new Map<string, number>();
-  for (const folder of folders) {
-    const path: string[] = [];
-    let id: string | null = folder.id;
-    while (id !== null && !depths.has(id)) {
-      path.push(id);
-      if (path.length > MAX_FOLDER_LEVELS) {
-        throw new Error(
-          t('Pages can be nested up to {count} levels.', { count: MAX_FOLDER_LEVELS }),
-        );
-      }
-      id = doc.folders[id].parentId;
-    }
-    let depth = id === null ? 0 : depths.get(id)!;
-    for (const entry of path.reverse()) depths.set(entry, ++depth);
-    if (depth > MAX_FOLDER_LEVELS) {
-      throw new Error(t('Pages can be nested up to {count} levels.', { count: MAX_FOLDER_LEVELS }));
+  for (const page of pages) {
+    const limit = MAX_FOLDER_LEVELS + Number(page.kind === 'note');
+    if (folderTrail(locations, page.id).length > limit) {
+      throw new Error(t('Pages can be nested up to {count} levels.', { count: limit }));
     }
   }
 
@@ -93,15 +78,12 @@ export function parseBackup(text: string): NotickDocument {
     if (Object.values(entry.notes).some(({ blocks }) => !validBlockTree(blocks))) {
       throw new Error('The backup contains duplicate block IDs or invalid nested blocks.');
     }
-    if (entry.target.kind !== 'folder') continue;
-    const root = entry.folders[entry.target.id];
-    const inside = (id: string | null) => id !== null && Object.hasOwn(entry.folders, id);
+    const locations = pageLocations(entry.folders, entry.notes);
+    const root = locations[entry.target.id];
+    const inside = (id: string | null) => id !== null && Object.hasOwn(locations, id);
     if (
       inside(root.parentId) ||
-      Object.values(entry.folders).some(
-        (folder) => folderTrail(entry.folders, folder.id)[0]?.id !== root.id,
-      ) ||
-      Object.values(entry.notes).some(({ folderId }) => !inside(folderId))
+      Object.values(locations).some((page) => folderTrail(locations, page.id)[0]?.id !== root.id)
     ) {
       throw new Error('The backup contains missing or circular page references.');
     }

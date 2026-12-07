@@ -364,6 +364,8 @@ for (const mobile of [false, true]) {
         expect(layout.buttonCenter).toBeCloseTo(layout.textCenter, 0);
       }
 
+      const titleX = (await page.getByRole('textbox', { name: 'Page title' }).boundingBox())!.x;
+      expect((await headings.first().boundingBox())!.x).toBeCloseTo(titleX, 0);
       const paragraphs = page.getByRole('textbox', { name: 'Text', exact: true });
       const heights: number[] = [];
       for (const field of await paragraphs.all()) {

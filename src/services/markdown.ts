@@ -1,6 +1,6 @@
 import { DOCUMENT_VERSION, type Block, type NotickDocument, type Note } from '@/types';
 import { parseBackup, downloadText } from './backup';
-import { folderTrail } from './folders';
+import { folderTrail, pageLocations } from './folders';
 import { createId } from './ids';
 import { orderedItems } from './workspaceItems';
 
@@ -57,15 +57,16 @@ function renderNote(note: Note) {
 
 function markdownWorkspace(doc: NotickDocument) {
   const notes = orderedItems(Object.values(doc.notes));
+  const locations = pageLocations(doc.folders, doc.notes);
   const outline = orderedItems(Object.values(doc.folders)).map(
     (folder) =>
       '- ' +
-      folderTrail(doc.folders, folder.id)
+      folderTrail(locations, folder.id)
         .map(({ name }) => titleText(name))
         .join(' / '),
   );
   for (const note of notes) {
-    const trail = folderTrail(doc.folders, note.folderId).map(({ name }) => titleText(name));
+    const trail = folderTrail(locations, note.folderId).map(({ name }) => titleText(name));
     outline.push('- ' + [...trail, titleText(note.title || 'Untitled')].join(' / '));
   }
   return (

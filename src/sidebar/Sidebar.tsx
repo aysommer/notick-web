@@ -4,15 +4,21 @@ import { Portal } from 'solid-js/web';
 import { Link, useParams } from '@tanstack/solid-router';
 import { Icon } from '@/controls/icon';
 import { language, t } from '@/i18n';
-import { canMoveFolder, folderHeight, folderTrail, type ItemDrop } from '@/services';
+import {
+  canCreateFolder,
+  canMoveFolder,
+  folderHeight,
+  folderTrail,
+  pageLocations,
+  type ItemDrop,
+} from '@/services';
 import { useNotesStore, useUiStore } from '@/store';
-import { NewFolderButton, NewNoteButton, openWorkspaceContext } from '@/workspace';
+import { NewNoteButton, openWorkspaceContext } from '@/workspace';
 import { SidebarList } from './SidebarList';
 import type { WorkspaceTarget } from '@/types';
 import { sidebarTree, type SidebarRow, type SidebarNote } from './sidebarRows';
 
-const rowClass =
-  'flex h-full min-w-0 flex-1 items-center gap-2 rounded px-2 text-left text-sm hover:bg-base-300/50 aria-[current=page]:bg-base-300';
+const rowClass = 'flex h-full min-w-0 flex-1 items-center gap-2 rounded-lg px-1 text-left text-sm';
 
 export function Sidebar() {
   const params = useParams({ strict: false });
@@ -61,35 +67,11 @@ export function Sidebar() {
       onBlur: () => setPageDetails(undefined),
     };
   }
-  const height = createMemo(() => {
-    const source = dragged();
-    return source?.kind === 'folder' ? folderHeight(folders(), source.id) : 0;
-  });
   const [expanded, setExpanded] = createSignal(new Set<string>());
   const closeOnMobile = () => {
     if (window.matchMedia('(max-width: 639px)').matches) setSidebarOpen(false);
   };
-
-  const activeFolder = createMemo(() => {
-    const { folderId, noteId } = params();
-    if (folderId && Object.hasOwn(folders(), folderId)) return folderId;
-    if (noteId && Object.hasOwn(notes(), noteId)) {
-      const id = notes()[noteId].folderId;
-      if (id !== null && Object.hasOwn(folders(), id)) return id;
-    }
-    return null;
-  });
-
-  createEffect(
-    on(
-      () => [params().noteId, activeFolder()] as const,
-      ([, folder]) => {
-        const trail = folderTrail(folders(), folder);
-        if (trail.length)
-          setExpanded((current) => new Set([...current, ...trail.map(({ id }) => id)]));
-      },
-    ),
-  );
+  const activePage = () => params().noteId ?? params().folderId;
 
   const sidebarNotes = createMemo<SidebarNote[]>(
     () =>
@@ -115,6 +97,22 @@ export function Sidebar() {
           );
         }),
     },
+  );
+  const locations = createMemo(() =>
+    pageLocations(folders(), Object.fromEntries(sidebarNotes().map((page) => [page.id, page]))),
+  );
+  const height = createMemo(() => {
+    const source = dragged();
+    return source ? folderHeight(locations(), source.id) : 0;
+  });
+  const expandTrail = (id: string | null) => {
+    const trail = folderTrail(locations(), id);
+    if (trail.length) setExpanded((current) => new Set([...current, ...trail.map(({ id }) => id)]));
+  };
+  createEffect(
+    on(activePage, (id) => {
+      if (id && Object.hasOwn(locations(), id)) expandTrail(locations()[id].parentId);
+    }),
   );
   const rows = createMemo(() => sidebarTree(folders(), sidebarNotes(), expanded()));
 
@@ -146,7 +144,8 @@ export function Sidebar() {
     const relative = (clientY - rect.top) / rect.height;
     const edge =
       !row ||
-      (row.kind === 'folder' && (source.kind === 'note' || (relative > 0.25 && relative < 0.75)))
+      (row.kind === 'folder' && source.kind === 'note') ||
+      (relative > 0.25 && relative < 0.75)
         ? 'inside'
         : relative < 0.5
           ? 'before'
@@ -158,8 +157,7 @@ export function Sidebar() {
         : row.kind === 'folder'
           ? row.item.parentId
           : row.item.folderId;
-    if (source.kind === 'folder' && !canMoveFolder(folders(), source.id, parentId, height()))
-      return;
+    if (!canMoveFolder(locations(), source.id, parentId, height())) return;
     const target: ItemDrop = { parentId };
     if (row && edge !== 'inside' && row.kind === source.kind) {
       target.anchorId = row.item.id;
@@ -172,10 +170,7 @@ export function Sidebar() {
     const source = dragged();
     if (!source) return;
     if (useNotesStore.getState().dropItem(source, drop) && drop.parentId !== null) {
-      setExpanded(
-        (current) =>
-          new Set([...current, ...folderTrail(folders(), drop.parentId).map(({ id }) => id)]),
-      );
+      expandTrail(drop.parentId);
     }
     clearDrag();
   }
@@ -242,11 +237,11 @@ export function Sidebar() {
       />
       <aside
         id="workspace-sidebar"
-        class="absolute inset-y-0 left-0 z-20 flex h-full w-72 max-w-[85vw] shrink-0 flex-col border-r border-base-300/60 bg-base-200 shadow-lg sm:static sm:w-60 sm:bg-base-200/50 sm:shadow-none"
+        class="absolute inset-y-0 left-0 z-20 flex h-full w-72 max-w-[85vw] shrink-0 flex-col bg-[var(--notick-shell)] shadow-lg sm:static sm:w-60 sm:shadow-none"
       >
         <div class="flex items-center justify-between px-3 pt-2">
           <span class="text-sm font-medium">{t('Workspace')}</span>
-          <NewNoteButton folderId={activeFolder()} iconOnly onCreated={closeOnMobile} />
+          <NewNoteButton folderId={null} disabled={false} iconOnly onCreated={closeOnMobile} />
         </div>
         <SidebarList
           rows={rows()}
@@ -262,7 +257,7 @@ export function Sidebar() {
               <div
                 data-item-drop={row.kind}
                 data-item-id={row.item.id}
-                class="relative flex h-full min-w-0 flex-1 items-center rounded"
+                class="notick-page-row group relative flex h-full min-w-0 flex-1 items-center gap-0.5 rounded-lg px-1"
                 classList={{
                   'bg-primary/20': edge() === 'inside',
                   'shadow-[inset_0_2px_var(--color-primary)]': edge() === 'before',
@@ -271,53 +266,60 @@ export function Sidebar() {
                 onDragOver={(event) => dragTarget(row, event)}
                 onDrop={(event) => dragTarget(row, event)}
               >
+                <Show
+                  when={row.hasChildren}
+                  fallback={<span aria-hidden="true" class="w-6 shrink-0 max-sm:w-11" />}
+                >
+                  <button
+                    type="button"
+                    class="notick-page-chevron btn btn-ghost btn-xs btn-square notick-touch-square rounded-md"
+                    aria-label={t('Toggle {name}', {
+                      name: locations()[row.item.id]?.name || t('Untitled'),
+                    })}
+                    aria-expanded={expanded().has(row.item.id)}
+                    onClick={() => toggleFolder(row.item.id)}
+                  >
+                    <Icon
+                      name="chevron-right"
+                      size={14}
+                      class={expanded().has(row.item.id) ? 'rotate-90' : ''}
+                    />
+                  </button>
+                </Show>
                 {row.kind === 'folder' ? (
-                  <>
-                    <Show when={row.hasChildren}>
-                      <button
-                        type="button"
-                        class="btn btn-ghost btn-xs btn-square notick-touch-square"
-                        aria-label={t('Toggle {name}', { name: row.item.name })}
-                        aria-expanded={expanded().has(row.item.id)}
-                        onClick={() => toggleFolder(row.item.id)}
-                      >
-                        <span aria-hidden="true">{expanded().has(row.item.id) ? '▾' : '▸'}</span>
-                      </button>
-                    </Show>
-                    <Link
-                      to="/folder/$folderId"
-                      params={{ folderId: row.item.id }}
-                      class={rowClass}
-                      onClick={() => {
-                        setPageDetails(undefined);
-                        closeOnMobile();
-                      }}
-                      {...detailEvents({ kind: row.kind, id: row.item.id })}
-                      aria-describedby={
-                        pageDetails()?.target.id === row.item.id &&
-                        pageDetails()?.target.kind === row.kind
-                          ? 'sidebar-page-details'
-                          : undefined
-                      }
-                      draggable={true}
-                      onDragStart={(event) => {
-                        setPageDetails(undefined);
-                        startDrag(row, event);
-                      }}
-                      onDragEnd={clearDrag}
-                      onContextMenu={(event) =>
-                        openWorkspaceContext(event, { kind: row.kind, id: row.item.id })
-                      }
-                      onKeyDown={(event) => {
-                        if (isMenuShortcut(event))
-                          openWorkspaceContext(event, { kind: row.kind, id: row.item.id });
-                      }}
-                      data-row-link
-                    >
-                      <Icon name="folder" class="shrink-0" size={14} />
-                      <span class="truncate">{row.item.name}</span>
-                    </Link>
-                  </>
+                  <Link
+                    to="/folder/$folderId"
+                    params={{ folderId: row.item.id }}
+                    class={rowClass}
+                    onClick={() => {
+                      setPageDetails(undefined);
+                      closeOnMobile();
+                    }}
+                    {...detailEvents({ kind: row.kind, id: row.item.id })}
+                    aria-describedby={
+                      pageDetails()?.target.id === row.item.id &&
+                      pageDetails()?.target.kind === row.kind
+                        ? 'sidebar-page-details'
+                        : undefined
+                    }
+                    draggable={true}
+                    onDragStart={(event) => {
+                      setPageDetails(undefined);
+                      startDrag(row, event);
+                    }}
+                    onDragEnd={clearDrag}
+                    onContextMenu={(event) =>
+                      openWorkspaceContext(event, { kind: row.kind, id: row.item.id })
+                    }
+                    onKeyDown={(event) => {
+                      if (isMenuShortcut(event))
+                        openWorkspaceContext(event, { kind: row.kind, id: row.item.id });
+                    }}
+                    data-row-link
+                  >
+                    <Icon name="file-text" class="shrink-0" size={14} />
+                    <span class="truncate">{row.item.name}</span>
+                  </Link>
                 ) : (
                   <Link
                     to="/note/$noteId"
@@ -355,6 +357,29 @@ export function Sidebar() {
                     <span class="truncate">{row.item.title || t('Untitled')}</span>
                   </Link>
                 )}
+                <div class="notick-page-actions flex shrink-0 items-center">
+                  <NewNoteButton
+                    folderId={row.item.id}
+                    iconOnly
+                    disabled={!canCreateFolder(locations(), row.item.id)}
+                    class="btn btn-ghost btn-xs btn-square notick-touch-square rounded-md"
+                    onCreated={() => {
+                      expandTrail(row.item.id);
+                      closeOnMobile();
+                    }}
+                  />
+                  <button
+                    type="button"
+                    aria-label={t('More page actions')}
+                    class="btn btn-ghost btn-xs btn-square notick-touch-square rounded-md"
+                    onClick={(event) => {
+                      setPageDetails(undefined);
+                      openWorkspaceContext(event, { kind: row.kind, id: row.item.id });
+                    }}
+                  >
+                    <Icon name="more-horizontal" size={14} />
+                  </button>
+                </div>
                 <span
                   aria-hidden="true"
                   class="notick-sidebar-grip hidden size-11 shrink-0 touch-none items-center justify-center text-base-content/65"
@@ -384,7 +409,7 @@ export function Sidebar() {
                 <div
                   id="sidebar-page-details"
                   role="tooltip"
-                  class="pointer-events-none fixed z-50 w-max max-w-[calc(100vw-1rem)] rounded-box border border-base-300 bg-base-100 px-3 py-2 text-sm text-base-content shadow-lg"
+                  class="pointer-events-none fixed z-50 w-max max-w-[calc(100vw-1rem)] rounded-box bg-[var(--notick-panel)] px-3 py-2 text-sm text-base-content shadow-lg"
                   style={{
                     left: `${Math.max(8, Math.min(rect().right + 8, window.innerWidth - 200))}px`,
                     top: `${Math.max(8, Math.min(rect().top, window.innerHeight - 80))}px`,
@@ -410,8 +435,7 @@ export function Sidebar() {
             {t('Move to workspace root')}
           </div>
         </Show>
-        <div class="flex items-center justify-between gap-1 border-t border-base-300/60 px-3 py-2">
-          <NewFolderButton parentId={null} onCreated={closeOnMobile} />
+        <div class="flex justify-end px-3 py-2">
           <Link
             to="/trash"
             class="btn btn-ghost btn-sm btn-square notick-touch-square"

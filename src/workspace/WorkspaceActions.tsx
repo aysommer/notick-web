@@ -9,6 +9,7 @@ import {
   folderHeight,
   folderTrail,
   MAX_FOLDER_LEVELS,
+  pageLocations,
 } from '@/services';
 import { useNotesStore } from '@/store';
 import type { Folder, Note, WorkspaceTarget } from '@/types';
@@ -55,100 +56,43 @@ function NameField(props: { value?: string; label: string }) {
   );
 }
 
-export function NewFolderButton(props: {
-  parentId: string | null;
-  class?: string;
-  onCreated?: () => void;
-}) {
-  const navigate = useNavigate();
-  const createFolder = useNotesStore((state) => state.createFolder);
-  const folders = useNotesStore((state) => state.folders);
-  const canCreate = () => canCreateFolder(folders(), props.parentId);
-  const [open, setOpen] = createSignal(false);
-  const [error, setError] = createSignal(false);
-
-  return (
-    <>
-      <button
-        type="button"
-        class={
-          props.class ??
-          (props.parentId === null
-            ? 'btn btn-ghost btn-sm'
-            : 'btn btn-ghost btn-sm notick-touch-square')
-        }
-        aria-label={t('New page with subpages')}
-        disabled={!canCreate()}
-        title={
-          canCreate()
-            ? t('New page with subpages')
-            : t('Pages can be nested up to {count} levels.', { count: MAX_FOLDER_LEVELS })
-        }
-        onClick={() => {
-          setError(false);
-          setOpen(true);
-        }}
-      >
-        <Icon name="plus" size={16} />
-        <span class={props.parentId === null ? '' : 'max-sm:sr-only'}>
-          {t('New page with subpages')}
-        </span>
-      </button>
-      <Show when={open()}>
-        <WorkspaceDialog
-          title={t('New page with subpages')}
-          submitLabel={t('Create')}
-          onClose={() => setOpen(false)}
-          onSubmit={(data) => {
-            const name = String(data.get('name') ?? '').trim();
-            if (!name) return false;
-            const folder = createFolder(name, props.parentId);
-            if (!folder) {
-              setError(true);
-              return false;
-            }
-            props.onCreated?.();
-            void navigate({ to: '/folder/$folderId', params: { folderId: folder.id } });
-            return true;
-          }}
-        >
-          <NameField label={t('Page title')} />
-          <Show when={error()}>
-            <p role="alert">
-              {t('Pages can be nested up to {count} levels.', { count: MAX_FOLDER_LEVELS })}
-            </p>
-          </Show>
-        </WorkspaceDialog>
-      </Show>
-    </>
-  );
-}
-
 export function NewNoteButton(props: {
   folderId: string | null;
   iconOnly?: boolean;
+  class?: string;
+  disabled?: boolean;
   onCreated?: () => void;
 }) {
   const navigate = useNavigate();
   const createNote = useNotesStore((state) => state.createNote);
+  const folders = useNotesStore((state) => state.folders);
+  const notes = useNotesStore((state) => state.notes);
+  const disabled = () =>
+    props.disabled ?? !canCreateFolder(pageLocations(folders(), notes()), props.folderId);
   return (
     <button
       type="button"
       class={
-        props.iconOnly
+        props.class ??
+        (props.iconOnly
           ? 'btn btn-ghost btn-sm btn-square notick-touch-square'
-          : 'btn btn-ghost btn-sm notick-touch-square'
+          : 'btn btn-ghost btn-sm notick-touch-square')
       }
-      aria-label={t('New page')}
+      aria-label={t(props.folderId === null ? 'New page' : 'New subpage')}
+      title={t(props.folderId === null ? 'New page' : 'New subpage')}
+      disabled={disabled()}
       onClick={() => {
         const note = createNote(props.folderId);
+        if (!note) return;
         props.onCreated?.();
         void navigate({ to: '/note/$noteId', params: { noteId: note.id } });
       }}
     >
-      <Icon name="file-text" size={14} />
+      <Icon name="plus" size={14} />
       <Show when={!props.iconOnly}>
-        <span class="max-sm:sr-only">{t('New page')}</span>
+        <span class="max-sm:sr-only">
+          {t(props.folderId === null ? 'New page' : 'New subpage')}
+        </span>
       </Show>
     </button>
   );
@@ -163,6 +107,7 @@ export function WorkspaceActions(props: {
   const navigate = useNavigate();
   const params = useParams({ strict: false });
   const folders = useNotesStore((state) => state.folders);
+  const notes = useNotesStore((state) => state.notes);
   const [action, setAction] = createSignal<Action>();
   const [moveError, setMoveError] = createSignal(false);
   const [copied, setCopied] = createSignal(false);
@@ -191,15 +136,16 @@ export function WorkspaceActions(props: {
   }
 
   const destinations = createMemo(() => {
-    const records = folders();
+    if (action() !== 'move') return [];
+    const records = pageLocations(folders(), notes());
     const item = props.item;
-    const height = 'blocks' in item ? 0 : folderHeight(records, item.id);
+    const height = folderHeight(records, item.id);
     return Object.values(records)
-      .filter(({ id }) => 'blocks' in item || canMoveFolder(records, item.id, id, height))
+      .filter(({ id }) => canMoveFolder(records, item.id, id, height))
       .map(({ id }) => ({
         id,
         path: folderTrail(records, id)
-          .map(({ name }) => name)
+          .map(({ name }) => name || t('Untitled'))
           .join(' / '),
       }))
       .sort((a, b) => a.path.localeCompare(b.path));
@@ -233,8 +179,11 @@ export function WorkspaceActions(props: {
       else store.renameFolder(item.id, name);
     } else if (operation === 'move') {
       const destination = String(data.get('folder') ?? '') || null;
-      if ('blocks' in item) store.moveNote(item.id, destination);
-      else if (!store.moveFolder(item.id, destination)) {
+      const moved =
+        'blocks' in item
+          ? store.moveNote(item.id, destination)
+          : store.moveFolder(item.id, destination);
+      if (!moved) {
         setMoveError(true);
         return false;
       }
@@ -258,6 +207,8 @@ export function WorkspaceActions(props: {
         destination !== item.id
       ) {
         void navigate({ to: '/folder/$folderId', params: { folderId: destination } });
+      } else if (destination !== null && Object.hasOwn(remaining.notes, destination)) {
+        void navigate({ to: '/note/$noteId', params: { noteId: destination } });
       } else {
         void navigate({ to: '/' });
       }
@@ -398,7 +349,12 @@ export function WorkspaceActions(props: {
             </Show>
             <Show when={operation === 'delete'}>
               <p>{t('Move “{name}” to Trash?', { name: label() || t('Untitled') })}</p>
-              <Show when={kind() === 'folder'}>
+              <Show
+                when={
+                  Object.values(folders()).some(({ parentId }) => parentId === props.item.id) ||
+                  Object.values(notes()).some(({ folderId }) => folderId === props.item.id)
+                }
+              >
                 <p class="text-sm text-base-content/70">
                   {t('This page and its subpages will go to Trash.')}
                 </p>

@@ -1,5 +1,5 @@
 import type { Folder, Note, TrashEntry, WorkspaceTarget } from '@/types';
-import { canMoveFolder } from './folders';
+import { canMoveFolder, pageLocations } from './folders';
 
 interface Items {
   notes: Record<string, Note>;
@@ -12,17 +12,13 @@ export function orderedItems<T extends { order?: number }>(items: T[]): T[] {
 
 export function trashItem(items: Items, target: WorkspaceTarget): TrashEntry | undefined {
   const { kind, id } = target;
-  if (kind === 'note') {
-    if (!Object.hasOwn(items.notes, id)) return;
-    return { target, deletedAt: Date.now(), notes: { [id]: items.notes[id] }, folders: {} };
-  }
-  if (!Object.hasOwn(items.folders, id)) return;
+  if (!Object.hasOwn(kind === 'note' ? items.notes : items.folders, id)) return;
   const children = new Map<string, string[]>();
-  for (const folder of Object.values(items.folders)) {
-    if (folder.parentId === null) continue;
-    const siblings = children.get(folder.parentId) ?? [];
-    siblings.push(folder.id);
-    children.set(folder.parentId, siblings);
+  for (const page of Object.values(pageLocations(items.folders, items.notes))) {
+    if (page.parentId === null) continue;
+    const siblings = children.get(page.parentId) ?? [];
+    siblings.push(page.id);
+    children.set(page.parentId, siblings);
   }
   const ids = new Set<string>();
   const pending = [id];
@@ -37,10 +33,14 @@ export function trashItem(items: Items, target: WorkspaceTarget): TrashEntry | u
     deletedAt: Date.now(),
     notes: Object.fromEntries(
       Object.entries(items.notes).filter(
-        ([, note]) => note.folderId !== null && ids.has(note.folderId),
+        ([id]) => ids.has(id) && (id !== target.id || kind === 'note'),
       ),
     ),
-    folders: Object.fromEntries([...ids].map((id) => [id, items.folders[id]])),
+    folders: Object.fromEntries(
+      Object.entries(items.folders).filter(
+        ([id]) => ids.has(id) && (id !== target.id || kind === 'folder'),
+      ),
+    ),
   };
 }
 
@@ -57,11 +57,10 @@ export function dropItems(
 ): Partial<Items> | undefined {
   if (
     source.id === drop.anchorId ||
-    (drop.parentId !== null && !Object.hasOwn(items.folders, drop.parentId))
+    !canMoveFolder(pageLocations(items.folders, items.notes), source.id, drop.parentId)
   )
     return;
   if (source.kind === 'folder') {
-    if (!canMoveFolder(items.folders, source.id, drop.parentId)) return;
     const folder = items.folders[source.id];
     const siblings = orderedItems(
       Object.values(items.folders).filter(

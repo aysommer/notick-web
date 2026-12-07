@@ -7,6 +7,7 @@ export {
   canMoveFolder,
   folderHeight,
   folderTrail,
+  pageLocations,
   MAX_FOLDER_LEVELS,
 } from './folders';
 export { createNoteSearch, highlightMatches, searchExcerpt, searchTerms } from './search';

@@ -32,7 +32,7 @@ export function AppHeader() {
   onCleanup(() => window.removeEventListener('keydown', shortcut));
 
   return (
-    <header class="flex min-h-14 shrink-0 items-center gap-1 border-b border-base-300 bg-base-100 px-2 sm:gap-3 sm:px-4">
+    <header class="flex min-h-14 shrink-0 items-center gap-1 bg-[var(--notick-shell)] px-2 sm:gap-3 sm:px-4">
       <button
         type="button"
         class="btn btn-ghost btn-sm btn-square notick-touch-square"

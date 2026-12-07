@@ -54,6 +54,45 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+:root {
+  --notick-shell: color-mix(in oklch, var(--color-base-100), var(--color-primary) 5%);
+  --notick-panel: color-mix(in oklch, var(--color-base-100), var(--color-primary) 7%);
+  --notick-selection: color-mix(in oklch, var(--color-base-100), var(--color-primary) 16%);
+}
+
+.notick-page-row:hover,
+.notick-page-row:focus-within,
+.notick-page-chevron[aria-expanded='true'] {
+  background: var(--notick-panel);
+}
+
+.notick-page-row:has([data-row-link][aria-current='page']) {
+  background: var(--notick-selection);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .notick-page-actions {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .notick-page-row:hover .notick-page-actions,
+  .notick-page-row:focus-within .notick-page-actions {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
+.notick-editor {
+  padding-inline-start: max(3.625rem, 8%);
+}
+
+@media (max-width: 639px), (pointer: coarse) {
+  .notick-editor {
+    padding-inline-start: 6rem;
+  }
+}
+
 .notick-block-input {
   field-sizing: content;
   resize: none;
