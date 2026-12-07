@@ -12,7 +12,7 @@ interface UiState {
 }
 
 export const useUiStore = create<UiState>((set) => ({
-  sidebarOpen: true,
+  sidebarOpen: typeof window === 'undefined' || !window.matchMedia('(max-width: 639px)').matches,
   searchQuery: '',
   toggleSidebar: () => set((s) => ({ sidebarOpen: !s.sidebarOpen })),
   setSearchQuery: (searchQuery) => set({ searchQuery }),

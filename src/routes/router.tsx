@@ -1,5 +1,12 @@
 import { lazy, Show, Suspense, type JSX } from 'solid-js';
-import { createRootRoute, createRoute, createRouter, Outlet } from '@tanstack/solid-router';
+import {
+  createRootRoute,
+  createRoute,
+  createRouter,
+  Link,
+  Outlet,
+  type ErrorComponentProps,
+} from '@tanstack/solid-router';
 
 import { Sidebar } from '@/sidebar';
 import { flushStorage, useNotesStore } from '@/store';
@@ -70,7 +77,37 @@ const folderRoute = createRoute({
 
 const routeTree = rootRoute.addChildren([indexRoute, noteRoute, folderRoute]);
 
-export const router = createRouter({ routeTree, basepath: '/' });
+function RouteError(props: ErrorComponentProps) {
+  return (
+    <section class="space-y-3 p-6">
+      <p role="alert">Could not open this page.</p>
+      <button type="button" class="btn btn-sm" onClick={() => props.reset()}>
+        Try again
+      </button>
+      <a href="/" class="btn btn-ghost btn-sm">
+        Workspace home
+      </a>
+    </section>
+  );
+}
+
+function RouteNotFound() {
+  return (
+    <section class="space-y-3 p-6">
+      <p>Page not found.</p>
+      <Link to="/" class="btn btn-ghost btn-sm">
+        Workspace home
+      </Link>
+    </section>
+  );
+}
+
+export const router = createRouter({
+  routeTree,
+  basepath: '/',
+  defaultErrorComponent: RouteError,
+  defaultNotFoundComponent: RouteNotFound,
+});
 
 declare module '@tanstack/solid-router' {
   interface Register {

@@ -50,6 +50,12 @@ A folder is imported only through its `index.ts`; internal files are private.
 The exported JSON shape is `{ version, notes, folders }`. The `version` field is a
 schema version for future migrations. Types are in `src/types/index.ts`.
 
+## Backups
+
+Open **Workspace backup** in the sidebar to download a JSON file with all notes
+and folders. Importing a backup replaces the current workspace after confirmation.
+The app supports backups using schema version 1.
+
 ## Roadmap
 
 The stage-by-stage plan lives outside the repository: `../notick-docs/ROADMAP.md`.

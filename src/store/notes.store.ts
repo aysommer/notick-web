@@ -1,7 +1,7 @@
 import { create } from 'solid-zustand';
 import type { Block, Folder, Note, NotickDocument } from '@/types';
 import { DOCUMENT_VERSION } from '@/types';
-import { canMoveFolder, createId, createLocalStorageAdapter } from '@/services';
+import { canMoveFolder, createId, createLocalStorageAdapter, type SaveResult } from '@/services';
 
 /**
  * Notes & folders state (F1). Every mutation queues a debounced write to the
@@ -46,7 +46,21 @@ export async function loadStoredDocument(): Promise<NotickDocument | null> {
   return storage.load();
 }
 
-/** Writes the current document to storage, coalesced by the adapter. */
+export function getWorkspaceDocument(): NotickDocument {
+  const { notes, folders } = useNotesStore.getState();
+  return { version: DOCUMENT_VERSION, notes, folders };
+}
+
+/** Updates the live workspace only after storage accepts the replacement. */
+export async function replaceWorkspace(doc: NotickDocument): Promise<SaveResult> {
+  const result = await storage.replace(doc);
+  if (result === 'saved') {
+    useNotesStore.setState({ notes: doc.notes, folders: doc.folders, saveError: null });
+  }
+  return result;
+}
+
+/** Queues a snapshot of the current workspace. */
 function persist(get: () => NotesState) {
   const { notes, folders } = get();
   void storage.save({ version: DOCUMENT_VERSION, notes, folders });

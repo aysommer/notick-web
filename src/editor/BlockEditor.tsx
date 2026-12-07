@@ -1,5 +1,6 @@
 import { createEffect, createMemo, createSignal, For, Show } from 'solid-js';
 import { blockCommands } from '@/blocks';
+import { Icon } from '@/controls/icon';
 import { createId } from '@/services';
 import { useNotesStore } from '@/store';
 import type { Block, BlockType } from '@/types';
@@ -11,6 +12,7 @@ import {
   mergeBlocks,
   moveOut,
   moveUnder,
+  reorderBlock,
 } from './blockTree';
 
 interface Bookmark {
@@ -48,6 +50,8 @@ export function BlockEditor(props: { noteId: string }) {
   const [active, setActive] = createSignal<string | null>(null);
   const [slashDismissed, setSlashDismissed] = createSignal(false);
   const [option, setOption] = createSignal(0);
+  const [dragged, setDragged] = createSignal<string>();
+  const [dropTarget, setDropTarget] = createSignal<{ id: string; after: boolean }>();
   const history: Snapshot[] = [];
   const future: Snapshot[] = [];
   let typing: { id: string; at: number; end: number } | null = null;
@@ -266,6 +270,42 @@ export function BlockEditor(props: { noteId: string }) {
     }
   }
 
+  function handleDropTarget(id: string, event: DragEvent) {
+    const sourceId = dragged();
+    const source = sourceId === undefined ? undefined : rowById().get(sourceId);
+    const target = rowById().get(id);
+    if (!source || !target || source.id === id || source.parentId !== target.parentId) return;
+    if (!(event.currentTarget instanceof HTMLElement)) return;
+    event.preventDefault();
+    const { top, height } = event.currentTarget.getBoundingClientRect();
+    const after = event.clientY > top + height / 2;
+    if (event.type === 'dragover') {
+      if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
+      setDropTarget({ id, after });
+      return;
+    }
+    const next = reorderBlock(blocks(), source, target, after);
+    if (next !== blocks()) commit(next, { id: source.id, start: 0, end: 0 });
+    setDragged(undefined);
+    setDropTarget(undefined);
+  }
+
+  function moveWithKeyboard(id: string, event: KeyboardEvent) {
+    if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+    const source = rowById().get(id);
+    if (!source) return;
+    const siblings = rows().filter(({ parentId }) => parentId === source.parentId);
+    const after = event.key === 'ArrowDown';
+    const target = siblings[siblings.findIndex((row) => row.id === id) + (after ? 1 : -1)];
+    event.preventDefault();
+    if (!target) return;
+    const next = reorderBlock(blocks(), source, target, after);
+    if (next === blocks()) return;
+    const handle = event.currentTarget;
+    commit(next, { id, start: 0, end: 0 });
+    if (handle instanceof HTMLElement) queueMicrotask(() => handle.focus());
+  }
+
   return (
     <div
       ref={(element) => {
@@ -273,12 +313,30 @@ export function BlockEditor(props: { noteId: string }) {
       }}
       class="space-y-1"
     >
-      <input
+      <textarea
+        ref={(element) => {
+          createEffect(() => {
+            const title = note()?.title ?? '';
+            if (element.value !== title) element.value = title;
+          });
+        }}
+        rows={1}
         aria-label="Note title"
         placeholder="Untitled"
-        class="mb-5 w-full rounded bg-transparent text-4xl font-semibold outline-none"
-        value={note()?.title ?? ''}
-        onInput={(event) => rename(props.noteId, event.currentTarget.value)}
+        class="notick-block-input mb-5 w-full rounded bg-transparent text-3xl font-semibold outline-none sm:text-4xl"
+        onKeyDown={(event) => {
+          if (event.key === 'Enter' && !event.isComposing) event.preventDefault();
+        }}
+        onInput={(event) => {
+          const field = event.currentTarget;
+          const title = field.value.replace(/\n/g, ' ');
+          if (field.value !== title) {
+            const { selectionStart, selectionEnd } = field;
+            field.value = title;
+            field.setSelectionRange(selectionStart, selectionEnd);
+          }
+          rename(props.noteId, title);
+        }}
       />
       <For each={rows().map(({ id }) => id)}>
         {(id) => {
@@ -287,41 +345,82 @@ export function BlockEditor(props: { noteId: string }) {
           return (
             <div
               data-block-id={id}
-              class="relative"
+              class="group relative"
               style={{ 'padding-inline-start': `min(${row().depth * 24}px, 40%)` }}
-            >
-              <BlockInput
-                block={block()}
-                number={row().number}
-                expanded={!collapsed().has(id)}
-                onFocus={() => {
-                  setActive(id);
-                  setSlashDismissed(false);
-                  setOption(0);
-                }}
-                onBlur={() => {
-                  if (active() === id) setActive(null);
-                  typing = null;
-                  inputBookmark = null;
-                }}
-                onBeforeInput={(element) => {
-                  inputBookmark = getBookmark(id, element);
-                }}
-                onInput={(element) => onInput(id, element)}
-                onKeyDown={(event, element) => onKeyDown(id, event, element)}
-                onCheck={(checked) =>
-                  commit(changeBlock(blocks(), id, { checked }), { id, start: 0, end: 0 })
+              onDragOver={(event) => handleDropTarget(id, event)}
+              onDrop={(event) => handleDropTarget(id, event)}
+              onDragLeave={(event) => {
+                if (
+                  dropTarget()?.id === id &&
+                  !event.currentTarget.contains(event.relatedTarget as Node | null)
+                ) {
+                  setDropTarget(undefined);
                 }
-                onToggle={() => {
-                  if (collapsed().has(id)) expand(id);
-                  else setCollapsed(new Set([...collapsed(), id]));
-                }}
-              />
+              }}
+            >
+              <Show when={dropTarget()?.id === id && dropTarget()}>
+                {(target) => (
+                  <span
+                    aria-hidden="true"
+                    class="pointer-events-none absolute inset-x-0 h-0.5 rounded bg-primary"
+                    classList={{ 'bottom-0': target().after, 'top-0': !target().after }}
+                  />
+                )}
+              </Show>
+              <div class="flex items-start gap-1">
+                <button
+                  type="button"
+                  draggable={true}
+                  class="btn btn-ghost btn-xs btn-square cursor-grab opacity-0 focus-visible:opacity-100 group-hover:opacity-100"
+                  aria-label="Reorder block"
+                  title="Drag or use the up and down arrow keys"
+                  onDragStart={(event) => {
+                    if (!event.dataTransfer) return;
+                    event.dataTransfer.effectAllowed = 'move';
+                    event.dataTransfer.setData('application/x-notick-block', id);
+                    setDragged(id);
+                  }}
+                  onDragEnd={() => {
+                    setDragged(undefined);
+                    setDropTarget(undefined);
+                  }}
+                  onKeyDown={(event) => moveWithKeyboard(id, event)}
+                >
+                  <Icon name="grip" size={14} />
+                </button>
+                <BlockInput
+                  block={block()}
+                  number={row().number}
+                  expanded={!collapsed().has(id)}
+                  onFocus={() => {
+                    setActive(id);
+                    setSlashDismissed(false);
+                    setOption(0);
+                  }}
+                  onBlur={() => {
+                    if (active() === id) setActive(null);
+                    typing = null;
+                    inputBookmark = null;
+                  }}
+                  onBeforeInput={(element) => {
+                    inputBookmark = getBookmark(id, element);
+                  }}
+                  onInput={(element) => onInput(id, element)}
+                  onKeyDown={(event, element) => onKeyDown(id, event, element)}
+                  onCheck={(checked) =>
+                    commit(changeBlock(blocks(), id, { checked }), { id, start: 0, end: 0 })
+                  }
+                  onToggle={() => {
+                    if (collapsed().has(id)) expand(id);
+                    else setCollapsed(new Set([...collapsed(), id]));
+                  }}
+                />
+              </div>
               <Show when={active() === id && commands().length}>
                 <div
                   role="group"
                   aria-label="Insert block"
-                  class="absolute z-10 mt-1 max-h-56 w-52 overflow-y-auto rounded-box border border-base-300 bg-base-100 p-1 shadow-lg"
+                  class="absolute z-10 mt-1 ml-7 max-h-56 w-52 overflow-y-auto rounded-box border border-base-300 bg-base-100 p-1 shadow-lg"
                 >
                   <For each={commands()}>
                     {(command, index) => (

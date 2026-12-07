@@ -1,6 +1,8 @@
 import type { NotickDocument } from '@/types';
 import { normalizeDocument } from './document';
 
+export type SaveResult = 'saved' | 'conflict' | 'failed';
+
 export interface StorageAdapter {
   /** Returns the persisted document, or null when nothing is stored yet. */
   load(): Promise<NotickDocument | null>;
@@ -8,6 +10,8 @@ export interface StorageAdapter {
   save(doc: NotickDocument): Promise<void>;
   /** Writes any queued document immediately. Call before the page unloads. */
   flush(): Promise<void>;
+  /** Commits a replacement and clears queued edits only after a successful write. */
+  replace(doc: NotickDocument): Promise<SaveResult>;
 }
 
 export const STORAGE_KEY = 'notick:doc:v1';
@@ -15,23 +19,23 @@ export const STORAGE_KEY = 'notick:doc:v1';
 /** Trailing-edge debounce window for storage writes, in milliseconds. */
 const WRITE_DEBOUNCE_MS = 250;
 
-interface DebouncedWriter {
-  save(doc: NotickDocument): Promise<void>;
-  flush(): Promise<void>;
-}
-
 /**
  * Coalesces rapid save() calls into a single write after the caller stops
  * mutating for WRITE_DEBOUNCE_MS. flush() forces a pending write out.
  */
-function createDebouncedWriter(write: (doc: NotickDocument) => boolean): DebouncedWriter {
+function createDebouncedWriter(
+  write: (doc: NotickDocument) => SaveResult,
+  onSaveResult?: (result: SaveResult) => void,
+): Pick<StorageAdapter, 'save' | 'flush' | 'replace'> {
   let timer: ReturnType<typeof setTimeout> | null = null;
   let pending: NotickDocument | null = null;
 
   const writeNow = () => {
     timer = null;
     if (pending === null) return;
-    if (write(pending)) pending = null;
+    const result = write(pending);
+    if (result === 'saved') pending = null;
+    onSaveResult?.(result);
   };
 
   return {
@@ -46,6 +50,15 @@ function createDebouncedWriter(write: (doc: NotickDocument) => boolean): Debounc
       writeNow();
       return Promise.resolve();
     },
+    async replace(doc) {
+      const result = write(doc);
+      if (result === 'saved') {
+        if (timer !== null) clearTimeout(timer);
+        timer = null;
+        pending = null;
+      }
+      return result;
+    },
   };
 }
 
@@ -56,7 +69,7 @@ function createDebouncedWriter(write: (doc: NotickDocument) => boolean): Debounc
  * in Stage 6 behind the same interface.
  */
 export function createLocalStorageAdapter(
-  onSaveResult?: (result: 'saved' | 'conflict' | 'failed') => void,
+  onSaveResult?: (result: SaveResult) => void,
 ): StorageAdapter {
   let snapshot: string | null | undefined;
 
@@ -65,18 +78,15 @@ export function createLocalStorageAdapter(
       const current = localStorage.getItem(STORAGE_KEY);
       const next = JSON.stringify(doc);
       if (current !== snapshot && current !== next) {
-        onSaveResult?.('conflict');
-        return false;
+        return 'conflict';
       }
       localStorage.setItem(STORAGE_KEY, next);
       snapshot = next;
     } catch {
-      onSaveResult?.('failed');
-      return false;
+      return 'failed';
     }
-    onSaveResult?.('saved');
-    return true;
-  });
+    return 'saved';
+  }, onSaveResult);
 
   return {
     async load() {
@@ -86,8 +96,7 @@ export function createLocalStorageAdapter(
       snapshot = raw;
       return doc;
     },
-    save: writer.save,
-    flush: writer.flush,
+    ...writer,
   };
 }
 
@@ -102,5 +111,9 @@ export function createMemoryAdapter(): StorageAdapter {
       doc = next;
     },
     async flush() {},
+    async replace(next) {
+      doc = next;
+      return 'saved';
+    },
   };
 }

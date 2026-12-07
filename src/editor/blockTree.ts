@@ -97,3 +97,32 @@ export function moveOut(blocks: Block[], row: BlockRow, parent: BlockRow): Block
   );
   return insertAfter(remaining, parent, block);
 }
+
+export function reorderBlock(
+  blocks: Block[],
+  source: BlockRow,
+  target: BlockRow,
+  after: boolean,
+): Block[] {
+  if (source.id === target.id || source.parentId !== target.parentId) return blocks;
+
+  function reorder<T>(items: T[], id: (item: T) => string): T[] {
+    const from = items.findIndex((item) => id(item) === source.id);
+    const anchor = items.findIndex((item) => id(item) === target.id);
+    if (from < 0 || anchor < 0) return items;
+    const to = anchor + Number(after) - Number(from < anchor);
+    if (from === to) return items;
+    const reordered = items.slice();
+    const [item] = reordered.splice(from, 1);
+    reordered.splice(to, 0, item);
+    return reordered;
+  }
+
+  if (source.parentId === null) return reorder(blocks, (block) => block.id);
+  const children = blocks.find(({ id }) => id === source.parentId)?.children;
+  if (!children) return blocks;
+  const reordered = reorder(children, (id) => id);
+  return reordered === children
+    ? blocks
+    : changeBlock(blocks, source.parentId, { children: reordered });
+}

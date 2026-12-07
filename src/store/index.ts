@@ -1,2 +1,8 @@
 export { useUiStore } from './ui.store';
-export { useNotesStore, flushStorage, loadStoredDocument } from './notes.store';
+export {
+  useNotesStore,
+  flushStorage,
+  loadStoredDocument,
+  getWorkspaceDocument,
+  replaceWorkspace,
+} from './notes.store';

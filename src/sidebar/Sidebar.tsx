@@ -4,7 +4,7 @@ import { Icon } from '@/controls/icon';
 import { SearchInput } from '@/controls/search-input';
 import { createNoteSearch, folderTrail } from '@/services';
 import { useNotesStore, useUiStore } from '@/store';
-import { NewFolderButton, NewNoteButton } from '@/workspace';
+import { NewFolderButton, NewNoteButton, WorkspaceBackup } from '@/workspace';
 import { SidebarList } from './SidebarList';
 import { sidebarTree, type SidebarRow } from './sidebarRows';
 
@@ -112,7 +112,8 @@ export function Sidebar() {
         </div>
       }
     >
-      <aside class="flex h-full w-60 max-w-[60vw] shrink-0 flex-col border-r border-base-300/60 bg-base-200/50">
+      <div aria-hidden="true" class="w-10 shrink-0 sm:hidden" />
+      <aside class="absolute inset-y-0 left-0 z-20 flex h-full w-60 max-w-[75vw] shrink-0 flex-col border-r border-base-300/60 bg-base-200 shadow-lg sm:static sm:bg-base-200/50 sm:shadow-none">
         <div class="flex items-center justify-between px-3 pt-3">
           <button
             type="button"
@@ -191,8 +192,9 @@ export function Sidebar() {
             )
           }
         </SidebarList>
-        <div class="border-t border-base-300/60 px-3 py-2">
-          <NewFolderButton parentId={null} class="btn btn-ghost btn-sm w-full justify-start" />
+        <div class="flex items-center justify-between gap-1 border-t border-base-300/60 px-3 py-2">
+          <NewFolderButton parentId={null} />
+          <WorkspaceBackup />
         </div>
       </aside>
     </Show>

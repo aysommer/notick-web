@@ -1,14 +1,16 @@
-import { createUniqueId, onMount, type JSX } from 'solid-js';
+import { createSignal, createUniqueId, onMount, type JSX } from 'solid-js';
 
 export function WorkspaceDialog(props: {
   title: string;
   submitLabel: string;
   destructive?: boolean;
+  submitDisabled?: boolean;
   onClose: () => void;
-  onSubmit: (data: FormData) => boolean;
+  onSubmit: (data: FormData) => boolean | Promise<boolean>;
   children: JSX.Element;
 }) {
   const titleId = createUniqueId();
+  const [busy, setBusy] = createSignal(false);
   let dialog!: HTMLDialogElement;
 
   onMount(() => dialog.showModal());
@@ -21,12 +23,27 @@ export function WorkspaceDialog(props: {
       class="modal"
       aria-labelledby={titleId}
       onClose={props.onClose}
+      onCancel={(event) => {
+        if (busy()) event.preventDefault();
+      }}
     >
       <form
         class="modal-box space-y-4"
-        onSubmit={(event) => {
+        aria-busy={busy()}
+        onSubmit={async (event) => {
           event.preventDefault();
-          if (props.onSubmit(new FormData(event.currentTarget))) dialog.close();
+          if (busy() || props.submitDisabled) return;
+          const result = props.onSubmit(new FormData(event.currentTarget));
+          if (typeof result === 'boolean') {
+            if (result) dialog.close();
+            return;
+          }
+          setBusy(true);
+          try {
+            if (await result) dialog.close();
+          } finally {
+            setBusy(false);
+          }
         }}
       >
         <h2 id={titleId} class="text-lg font-semibold">
@@ -34,11 +51,17 @@ export function WorkspaceDialog(props: {
         </h2>
         {props.children}
         <div class="modal-action">
-          <button type="button" class="btn btn-ghost" onClick={() => dialog.close()}>
+          <button
+            type="button"
+            class="btn btn-ghost"
+            disabled={busy()}
+            onClick={() => dialog.close()}
+          >
             Cancel
           </button>
           <button
             type="submit"
+            disabled={busy() || props.submitDisabled}
             class="btn"
             classList={{ 'btn-error': props.destructive, 'btn-primary': !props.destructive }}
           >

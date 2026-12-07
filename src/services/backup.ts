@@ -1,0 +1,82 @@
+import { DOCUMENT_VERSION, type Block, type NotickDocument } from '@/types';
+import { normalizeDocument } from './document';
+
+function hasCycle(parents: ReadonlyMap<string, string | null>) {
+  const visited = new Set<string>();
+  for (const id of parents.keys()) {
+    const path = new Set<string>();
+    let current: string | null = id;
+    while (current !== null && !visited.has(current)) {
+      if (path.has(current)) return true;
+      path.add(current);
+      current = parents.get(current) ?? null;
+    }
+    for (const entry of path) visited.add(entry);
+  }
+  return false;
+}
+
+function validBlockTree(blocks: Block[]) {
+  const ids = new Set(blocks.map(({ id }) => id));
+  if (ids.size !== blocks.length) return false;
+  const parents = new Map<string, string>();
+  for (const block of blocks) {
+    for (const child of block.children ?? []) {
+      if (!ids.has(child) || parents.has(child)) return false;
+      parents.set(child, block.id);
+    }
+  }
+  return !hasCycle(parents);
+}
+
+export function parseBackup(text: string): NotickDocument {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(text);
+  } catch {
+    throw new Error('Choose a valid JSON backup.');
+  }
+
+  if (
+    typeof raw === 'object' &&
+    raw !== null &&
+    'version' in raw &&
+    raw.version !== DOCUMENT_VERSION
+  ) {
+    throw new Error(`Unsupported backup version. This app imports version ${DOCUMENT_VERSION}.`);
+  }
+
+  const doc = normalizeDocument(raw);
+  if (doc === null) throw new Error('The file is missing required note, folder, or block fields.');
+
+  const folders = Object.values(doc.folders);
+  const knownFolder = (id: string | null) => id === null || Object.hasOwn(doc.folders, id);
+  if (
+    folders.some(({ parentId }) => !knownFolder(parentId)) ||
+    hasCycle(new Map(folders.map(({ id, parentId }) => [id, parentId]))) ||
+    Object.values(doc.notes).some(({ folderId }) => !knownFolder(folderId))
+  ) {
+    throw new Error('The backup contains missing or circular folder references.');
+  }
+
+  if (Object.values(doc.notes).some(({ blocks }) => !validBlockTree(blocks))) {
+    throw new Error('The backup contains duplicate block IDs or invalid nested blocks.');
+  }
+
+  return doc;
+}
+
+export function downloadBackup(doc: NotickDocument) {
+  const blob = new Blob([JSON.stringify(doc, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `notick-${new Date().toISOString().slice(0, 10)}.json`;
+  document.body.append(link);
+  try {
+    link.click();
+  } finally {
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+}
