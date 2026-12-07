@@ -115,8 +115,8 @@ export function SearchDialog(props: { onClose: () => void }) {
             }}
             type="search"
             class="notick-search-field min-h-12 w-full min-w-0 border-0 bg-transparent text-base text-base-content outline-none placeholder:text-base-content/75"
-            aria-label={t('Search notes and folders')}
-            placeholder={t('Search notes and folders')}
+            aria-label={t('Search pages')}
+            placeholder={t('Search pages')}
             onInput={(event) => {
               setQuery(event.currentTarget.value);
               setLimit(PAGE_SIZE);
@@ -136,11 +136,7 @@ export function SearchDialog(props: { onClose: () => void }) {
             when={results().length}
             fallback={
               <p role="status" class="px-3 py-4 text-sm text-base-content/75">
-                {t(
-                  query().trim()
-                    ? 'No matching notes or folders.'
-                    : 'Enter a title or text to search.',
-                )}
+                {t(query().trim() ? 'No matching pages.' : 'Enter a title or text to search.')}
               </p>
             }
           >

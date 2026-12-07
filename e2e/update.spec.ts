@@ -74,10 +74,10 @@ test('recovers a folder subtree from Trash and permanently removes it on confirm
   const main = page.getByRole('main');
   const dialog = page.getByRole('dialog');
   async function sendToTrash() {
-    await main.getByLabel('More folder actions').click();
+    await main.getByLabel('More page actions').click();
     await main.getByRole('button', { name: 'Delete', exact: true }).click();
     const confirm = dialog.getByRole('button', { name: 'Delete', exact: true });
-    await expect(confirm).toHaveCSS('color', 'rgb(255, 255, 255)');
+    await expect(confirm).toHaveCSS('color', 'oklch(1 0 0)');
     await confirm.click();
     await expect(page).not.toHaveURL(/\/folder\/alpha$/);
   }
@@ -88,7 +88,7 @@ test('recovers a folder subtree from Trash and permanently removes it on confirm
   await main.getByRole('button', { name: 'Restore' }).click();
   await expect(main.getByText('Trash is empty.')).toBeVisible();
   await page.goto('/note/nestedNote');
-  await expect(main.getByRole('textbox', { name: 'Note title' })).toHaveValue('Nested note');
+  await expect(main.getByRole('textbox', { name: 'Page title' })).toHaveValue('Nested note');
   await page.goto('/folder/alpha');
   await sendToTrash();
   await page.goto('/trash');
@@ -97,40 +97,70 @@ test('recovers a folder subtree from Trash and permanently removes it on confirm
   await page.reload();
   await expect(main.getByText('Trash is empty.')).toBeVisible();
   await page.goto('/note/nestedNote');
-  await expect(main.getByText('Note not found.')).toBeVisible();
+  await expect(main.getByText('Page not found.')).toBeVisible();
 });
 
-test('persists accents across themes and inserts a block from its plus button', async ({
+test('uses monochrome themes and reveals editor controls on the hovered block', async ({
   page,
 }) => {
   await seed(page);
   await page.goto('/settings');
-  await expect(page.getByRole('group', { name: 'Accent color' }).getByRole('radio')).toHaveCount(4);
+  await expect(page.getByRole('group', { name: 'Accent color' })).toHaveCount(0);
   const primary = () =>
     page.evaluate(() =>
       getComputedStyle(document.documentElement).getPropertyValue('--color-primary').trim(),
     );
-  const amber = await primary();
-  await page.getByText('Violet', { exact: true }).click();
-  await expect(page.locator('html')).toHaveAttribute('data-accent', 'violet');
-  const violet = await primary();
-  expect(violet).not.toBe(amber);
+  const light = await primary();
+  expect(light).toMatch(/^oklch\([\d.]+% 0 0\)$/);
   await page.getByLabel('Theme').selectOption('dark');
-  expect(await primary()).not.toBe(violet);
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'notick-dark');
+  const dark = await primary();
+  expect(dark).toMatch(/^oklch\([\d.]+% 0 0\)$/);
+  expect(dark).not.toBe(light);
   await page.reload();
-  await expect(page.getByRole('radio', { name: 'Violet' })).toBeChecked();
   await expect(page.getByLabel('Theme')).toHaveValue('dark');
 
   await page.goto('/note/first');
-  await page.getByRole('button', { name: 'Add block' }).click();
+  const block = page.locator('[data-block-id]');
+  const plus = block.getByRole('button', { name: 'Add block' });
+  const grip = block.getByRole('button', { name: 'Block actions' });
+  await expect(plus).toHaveCSS('opacity', '0');
+  await expect(grip).toHaveCSS('opacity', '0');
+  const text = block.getByRole('textbox');
+  await text.fill('Keep this text');
+  await text.hover();
+  await expect(plus).toHaveCSS('opacity', '1');
+  await expect(grip).toHaveCSS('opacity', '1');
+  await plus.click();
   await page
     .getByRole('group', { name: 'Insert block' })
     .getByRole('button', { name: 'Heading 2' })
     .click();
   const heading = page.getByRole('textbox', { name: 'Heading 2' });
+  await expect(text.first()).toHaveValue('Keep this text');
   await heading.fill('Inserted heading');
   await page.reload();
   await expect(heading).toHaveValue('Inserted heading');
+});
+
+test('shows the last edit time when hovering a page in the sidebar', async ({ page }) => {
+  await seed(page);
+  await page.goto('/note/first');
+  const sidebar = page.getByRole('navigation', { name: 'Workspace' });
+  const row = sidebar.getByRole('link', { name: 'First note' });
+  await row.hover();
+  const details = page.getByRole('tooltip');
+  await expect(details).toContainText('Last edited');
+  await expect(details.locator('time')).toHaveAttribute('datetime', new Date(1).toISOString());
+
+  await page.getByRole('textbox', { name: 'Text', exact: true }).fill('Edited page');
+  await row.hover();
+  await expect(details.locator('time')).not.toHaveAttribute('datetime', new Date(1).toISOString());
+
+  await sidebar.getByRole('link', { name: 'Alpha' }).hover();
+  await expect(details).toContainText('Created');
+  await page.getByRole('textbox', { name: 'Text', exact: true }).hover();
+  await expect(details).toHaveCount(0);
 });
 
 test('reimports an editable Markdown workspace outline and appends a plain Markdown note', async ({
@@ -171,7 +201,7 @@ test('reimports an editable Markdown workspace outline and appends a plain Markd
 
   await page.goto('/settings');
   await upload('new.md', '# Fresh note\n\n- [x] Finished');
-  await dialog.getByRole('button', { name: 'Import note' }).click();
+  await dialog.getByRole('button', { name: 'Import page' }).click();
   await expect(dialog).toHaveCount(0);
   await page
     .getByRole('navigation', { name: 'Workspace' })
@@ -179,7 +209,7 @@ test('reimports an editable Markdown workspace outline and appends a plain Markd
     .click();
   await expect(page.getByRole('checkbox', { name: 'Completed' })).toBeChecked();
   await page.goto('/note/nestedNote');
-  await expect(page.getByRole('textbox', { name: 'Note title' })).toHaveValue('Nested note');
+  await expect(page.getByRole('textbox', { name: 'Page title' })).toHaveValue('Nested note');
 });
 
 test.describe('compact layout', () => {
@@ -216,7 +246,7 @@ test.describe('compact layout', () => {
     await expect(page.getByRole('button', { name: 'Выгрузить Markdown' })).toBeInViewport();
     await page.goto('/note/first');
     const main = page.getByRole('main');
-    await main.getByLabel('Действия с заметкой').tap();
+    await main.getByLabel('Действия со страницей').tap();
     for (const action of [
       'Переименовать',
       'Переместить',
@@ -375,7 +405,7 @@ test('opens shared note and block actions from the sidebar and editor', async ({
   const menu = page.getByRole('menu');
   await menu.getByRole('menuitem', { name: 'Rename' }).click();
   const dialog = page.getByRole('dialog');
-  await dialog.getByLabel('Note title').fill('Renamed from the sidebar');
+  await dialog.getByLabel('Page title').fill('Renamed from the sidebar');
   await dialog.getByRole('button', { name: 'Save' }).click();
   await expect(sidebar.getByRole('link', { name: 'Renamed from the sidebar' })).toBeVisible();
   await expect(page).toHaveURL(/\/note\/first$/);
@@ -432,8 +462,8 @@ test('opens actions from search and settings while keeping the dark palette neut
   await search.getByRole('link', { name: /^Nested note/ }).click({ button: 'right' });
   await search.getByRole('menu').getByRole('menuitem', { name: 'Rename' }).click();
 
-  const rename = page.getByRole('dialog', { name: 'Rename note' });
-  await rename.getByLabel('Note title').fill('Nested note renamed');
+  const rename = page.getByRole('dialog', { name: 'Rename page' });
+  await rename.getByLabel('Page title').fill('Nested note renamed');
   await rename.getByRole('button', { name: 'Save' }).click();
   await expect(search.getByRole('link', { name: /^Nested note renamed/ })).toBeVisible();
 });

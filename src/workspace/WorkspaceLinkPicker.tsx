@@ -14,7 +14,7 @@ export function WorkspaceLinkPicker(props: {
 
   return (
     <WorkspaceDialog
-      title={t('Link to note or folder')}
+      title={t('Link to a page')}
       submitLabel={t('Insert link')}
       onClose={props.onClose}
       onSubmit={(data) => {
@@ -32,25 +32,21 @@ export function WorkspaceLinkPicker(props: {
       }}
     >
       <label class="flex flex-col gap-2 text-sm">
-        {t('Choose an item')}
+        {t('Choose a page')}
         <select name="target" class="select w-full" required autofocus>
-          <option value="">{t('Choose an item')}</option>
-          <optgroup label={t('Folders')}>
-            <For each={Object.values(folders())}>
-              {(folder) => (
-                <option value={'folder:' + folder.id}>
-                  {folderTrail(folders(), folder.id)
-                    .map(({ name }) => name)
-                    .join(' / ')}
-                </option>
-              )}
-            </For>
-          </optgroup>
-          <optgroup label={t('Notes')}>
-            <For each={Object.values(notes())}>
-              {(note) => <option value={'note:' + note.id}>{note.title || t('Untitled')}</option>}
-            </For>
-          </optgroup>
+          <option value="">{t('Choose a page')}</option>
+          <For each={Object.values(folders())}>
+            {(folder) => (
+              <option value={'folder:' + folder.id}>
+                {folderTrail(folders(), folder.id)
+                  .map(({ name }) => name)
+                  .join(' / ')}
+              </option>
+            )}
+          </For>
+          <For each={Object.values(notes())}>
+            {(note) => <option value={'note:' + note.id}>{note.title || t('Untitled')}</option>}
+          </For>
         </select>
       </label>
     </WorkspaceDialog>

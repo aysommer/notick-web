@@ -42,8 +42,8 @@ interface NotesState {
 
 const saveMessages = {
   saved: null,
-  conflict: 'Notes changed in another tab. Changes in this tab have not been saved.',
-  failed: 'Could not save your notes. Changes are still in this tab. Try saving again.',
+  conflict: 'Pages changed in another tab. Changes in this tab have not been saved.',
+  failed: 'Could not save your pages. Changes are still in this tab. Try saving again.',
 };
 
 const storage = createIndexedDbAdapter(
@@ -164,11 +164,13 @@ export const useNotesStore = create<NotesState>((set, get) => ({
 
   createFolder: (name, parentId = null) => {
     if (!canCreateFolder(get().folders, parentId)) return;
+    const now = Date.now();
     const folder: Folder = {
       id: createId(),
       name,
       parentId,
-      createdAt: Date.now(),
+      createdAt: now,
+      updatedAt: now,
     };
     set((s) => ({ folders: { ...s.folders, [folder.id]: folder } }));
     persist(get);
@@ -179,7 +181,7 @@ export const useNotesStore = create<NotesState>((set, get) => ({
     if (!Object.hasOwn(get().folders, id)) return;
     set((s) => {
       const folder = s.folders[id];
-      return { folders: { ...s.folders, [id]: { ...folder, name } } };
+      return { folders: { ...s.folders, [id]: { ...folder, name, updatedAt: Date.now() } } };
     });
     persist(get);
   },
@@ -188,7 +190,7 @@ export const useNotesStore = create<NotesState>((set, get) => ({
     const { folders } = get();
     if (!Object.hasOwn(folders, id) || !canMoveFolder(folders, id, parentId)) return false;
     if (folders[id].parentId === parentId) return true;
-    set({ folders: { ...folders, [id]: { ...folders[id], parentId } } });
+    set({ folders: { ...folders, [id]: { ...folders[id], parentId, updatedAt: Date.now() } } });
     persist(get);
     return true;
   },

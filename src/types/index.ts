@@ -54,6 +54,7 @@ export interface Folder {
   parentId: string | null;
   order?: number;
   createdAt: number;
+  updatedAt?: number;
 }
 
 export interface TrashEntry {

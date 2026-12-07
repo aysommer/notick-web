@@ -20,9 +20,9 @@ export function createSeedDocument(): NotickDocument {
     title: 'Welcome to notick',
     blocks: [
       block('heading1', 'Welcome to notick'),
-      block('paragraph', 'Notes are made of blocks. Press Enter for a new one.'),
-      block('toDoList', 'Read this note', { checked: true }),
-      block('toDoList', 'Create your first note'),
+      block('paragraph', 'Pages are made of blocks. Press Enter for a new one.'),
+      block('toDoList', 'Read this page', { checked: true }),
+      block('toDoList', 'Create your first page'),
       block('bulletedList', 'Everything is stored locally in your browser'),
       block('divider', ''),
     ],

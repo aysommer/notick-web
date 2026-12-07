@@ -10,6 +10,7 @@ const rowKey = (row: SidebarRow) => row.kind + ':' + row.item.id;
 export function SidebarList(props: {
   rows: SidebarRow[];
   emptyMessage: string;
+  onScroll?: () => void;
   children: (row: SidebarRow) => JSX.Element;
 }) {
   let navigation!: HTMLElement;
@@ -103,6 +104,7 @@ export function SidebarList(props: {
       }}
       class="mt-3 min-h-0 flex-1 overflow-y-auto px-2"
       aria-label={t('Workspace')}
+      onScroll={props.onScroll}
       onKeyDown={onKeyDown}
     >
       <Show

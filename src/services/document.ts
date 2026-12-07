@@ -66,7 +66,8 @@ function isFolder(value: unknown, id: string): value is Folder {
     (value.order === undefined || Number.isFinite(value.order)) &&
     isNullableId(value.parentId) &&
     typeof value.name === 'string' &&
-    Number.isFinite(value.createdAt)
+    Number.isFinite(value.createdAt) &&
+    (value.updatedAt === undefined || Number.isFinite(value.updatedAt))
   );
 }
 

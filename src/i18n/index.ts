@@ -4,9 +4,6 @@ import { russian } from './ru';
 export type Language = 'en' | 'ru';
 export type Theme = 'light' | 'dark';
 
-export const accents = ['amber', 'blue', 'green', 'violet'] as const;
-export type Accent = (typeof accents)[number];
-
 function preference(key: string) {
   try {
     return localStorage.getItem('notick:' + key);
@@ -28,18 +25,7 @@ const [language, updateLanguage] = createSignal<Language>(
 );
 const [theme, updateTheme] = createSignal<Theme>(preference('theme') === 'dark' ? 'dark' : 'light');
 
-const storedAccent = preference('accent');
-const [accent, updateAccent] = createSignal<Accent>(
-  accents.find((value) => value === storedAccent) ?? 'amber',
-);
-
-export function setAccent(value: Accent) {
-  updateAccent(value);
-  document.documentElement.dataset.accent = value;
-  savePreference('accent', value);
-}
-
-export { accent, language, theme };
+export { language, theme };
 
 export function setLanguage(value: Language) {
   updateLanguage(value);
@@ -55,7 +41,6 @@ export function setTheme(value: Theme) {
 
 if (typeof document !== 'undefined') {
   document.documentElement.lang = language();
-  document.documentElement.dataset.accent = accent();
   document.documentElement.dataset.theme = theme() === 'dark' ? 'notick-dark' : 'notick';
 }
 
@@ -64,9 +49,9 @@ export function t(message: string, values: Record<string, string | number> = {})
   return pattern.replace(/\{(\w+)\}/g, (token, key: string) => String(values[key] ?? token));
 }
 
-export function countLabel(count: number, kind: 'note' | 'folder') {
-  if (language() === 'en') return count + ' ' + kind + (count === 1 ? '' : 's');
-  const forms = kind === 'note' ? ['заметка', 'заметки', 'заметок'] : ['папка', 'папки', 'папок'];
+export function countLabel(count: number) {
+  if (language() === 'en') return count + ' page' + (count === 1 ? '' : 's');
+  const forms = ['страница', 'страницы', 'страниц'];
   const form = new Intl.PluralRules('ru').select(count);
   return count + ' ' + forms[form === 'one' ? 0 : form === 'few' ? 1 : 2];
 }

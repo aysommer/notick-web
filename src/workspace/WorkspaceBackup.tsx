@@ -75,13 +75,13 @@ export function WorkspaceBackup() {
         : file.doc;
       const result = await replaceWorkspace(doc);
       if (result === 'saved') {
-        showNotice(file.append ? 'Markdown note imported.' : 'Workspace restored from backup.');
+        showNotice(file.append ? 'Markdown page imported.' : 'Workspace restored from backup.');
         return true;
       }
       setError(
         result === 'conflict'
           ? 'The workspace changed in another tab. Back up any unsaved changes here, then reload before importing.'
-          : 'Could not save this backup. Your current notes and folders are unchanged.',
+          : 'Could not save this backup. Your current pages are unchanged.',
       );
     } catch {
       setError('Could not restore the backup.');
@@ -159,7 +159,7 @@ export function WorkspaceBackup() {
         {(mode) => (
           <WorkspaceDialog
             title={t(mode === 'markdown' ? 'Import Markdown' : 'Workspace backup')}
-            submitLabel={t(backup()?.append ? 'Import note' : 'Replace workspace')}
+            submitLabel={t(backup()?.append ? 'Import page' : 'Replace workspace')}
             submitDisabled={reading() || !backup()}
             destructive={!backup()?.append}
             onClose={close}
@@ -186,14 +186,16 @@ export function WorkspaceBackup() {
               {(file) => (
                 <div class="space-y-1 text-sm">
                   <p class="break-all">
-                    {file().name} · {countLabel(Object.keys(file().doc.notes).length, 'note')} ·{' '}
-                    {countLabel(Object.keys(file().doc.folders).length, 'folder')}
+                    {file().name} ·{' '}
+                    {countLabel(
+                      Object.keys(file().doc.notes).length + Object.keys(file().doc.folders).length,
+                    )}
                   </p>
                   <p>
                     {t(
                       file().append
-                        ? 'This will add one note to the workspace root.'
-                        : 'This will replace all current notes and folders.',
+                        ? 'This will add one page to the workspace root.'
+                        : 'This will replace all current pages.',
                     )}
                   </p>
                 </div>

@@ -77,12 +77,12 @@ export function NewFolderButton(props: {
             ? 'btn btn-ghost btn-sm'
             : 'btn btn-ghost btn-sm notick-touch-square')
         }
-        aria-label={t('New folder')}
+        aria-label={t('New page with subpages')}
         disabled={!canCreate()}
         title={
           canCreate()
-            ? t('New folder')
-            : t('Folders can be nested up to {count} levels.', { count: MAX_FOLDER_LEVELS })
+            ? t('New page with subpages')
+            : t('Pages can be nested up to {count} levels.', { count: MAX_FOLDER_LEVELS })
         }
         onClick={() => {
           setError(false);
@@ -90,11 +90,13 @@ export function NewFolderButton(props: {
         }}
       >
         <Icon name="plus" size={16} />
-        <span class={props.parentId === null ? '' : 'max-sm:sr-only'}>{t('New folder')}</span>
+        <span class={props.parentId === null ? '' : 'max-sm:sr-only'}>
+          {t('New page with subpages')}
+        </span>
       </button>
       <Show when={open()}>
         <WorkspaceDialog
-          title={t('New folder')}
+          title={t('New page with subpages')}
           submitLabel={t('Create')}
           onClose={() => setOpen(false)}
           onSubmit={(data) => {
@@ -110,10 +112,10 @@ export function NewFolderButton(props: {
             return true;
           }}
         >
-          <NameField label={t('Folder name')} />
+          <NameField label={t('Page title')} />
           <Show when={error()}>
             <p role="alert">
-              {t('Folders can be nested up to {count} levels.', { count: MAX_FOLDER_LEVELS })}
+              {t('Pages can be nested up to {count} levels.', { count: MAX_FOLDER_LEVELS })}
             </p>
           </Show>
         </WorkspaceDialog>
@@ -137,7 +139,7 @@ export function NewNoteButton(props: {
           ? 'btn btn-ghost btn-sm btn-square notick-touch-square'
           : 'btn btn-ghost btn-sm notick-touch-square'
       }
-      aria-label={t('New note')}
+      aria-label={t('New page')}
       onClick={() => {
         const note = createNote(props.folderId);
         props.onCreated?.();
@@ -146,7 +148,7 @@ export function NewNoteButton(props: {
     >
       <Icon name="file-text" size={14} />
       <Show when={!props.iconOnly}>
-        <span class="max-sm:sr-only">{t('New note')}</span>
+        <span class="max-sm:sr-only">{t('New page')}</span>
       </Show>
     </button>
   );
@@ -274,7 +276,7 @@ export function WorkspaceActions(props: {
         >
           <summary
             class="btn btn-ghost btn-sm btn-square notick-touch-square"
-            aria-label={t(kind() === 'note' ? 'More note actions' : 'More folder actions')}
+            aria-label={t('More page actions')}
             onContextMenu={(event) =>
               props.onContextMenu?.(event, { kind: kind(), id: props.item.id })
             }
@@ -312,10 +314,10 @@ export function WorkspaceActions(props: {
           <WorkspaceDialog
             title={
               operation === 'icon'
-                ? t('Change note icon')
+                ? t('Change page icon')
                 : operation === 'link'
                   ? t('Copy link')
-                  : t(actionLabels[operation] + ' ' + kind())
+                  : t(actionLabels[operation] + ' page')
             }
             submitLabel={t(
               operation === 'delete'
@@ -334,10 +336,7 @@ export function WorkspaceActions(props: {
             onSubmit={(data) => submit(operation, data)}
           >
             <Show when={operation === 'rename'}>
-              <NameField
-                label={t(kind() === 'note' ? 'Note title' : 'Folder name')}
-                value={label()}
-              />
+              <NameField label={t('Page title')} value={label()} />
             </Show>
             <Show when={operation === 'move'}>
               <label class="flex flex-col gap-2 text-sm">
@@ -358,7 +357,7 @@ export function WorkspaceActions(props: {
               <Show when={moveError()}>
                 <p role="alert">
                   {t(
-                    'Choose a destination outside this folder that keeps the tree within {count} levels.',
+                    'Choose a destination outside this page that keeps the tree within {count} levels.',
                     { count: MAX_FOLDER_LEVELS },
                   )}
                 </p>
@@ -401,7 +400,7 @@ export function WorkspaceActions(props: {
               <p>{t('Move “{name}” to Trash?', { name: label() || t('Untitled') })}</p>
               <Show when={kind() === 'folder'}>
                 <p class="text-sm text-base-content/70">
-                  {t('The folder and all of its contents will go to Trash.')}
+                  {t('This page and its subpages will go to Trash.')}
                 </p>
               </Show>
             </Show>

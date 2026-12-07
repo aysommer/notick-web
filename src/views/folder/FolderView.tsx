@@ -43,7 +43,7 @@ export function FolderView() {
               label: name,
               onClick: () => navigate({ to: '/folder/$folderId', params: { folderId: id } }),
             })),
-          { label: folder()?.name ?? t('Folder') },
+          { label: folder()?.name ?? t('Page') },
         ]}
         actions={
           <Show when={folder()}>
@@ -60,12 +60,12 @@ export function FolderView() {
       <div class="flex-1 overflow-y-auto">
         <Show
           when={folder()}
-          fallback={<p class="p-6 text-sm text-base-content/60">{t('Folder not found.')}</p>}
+          fallback={<p class="p-6 text-sm text-base-content/60">{t('Page not found.')}</p>}
         >
           <div class="mx-auto w-full max-w-3xl px-3 py-5 sm:px-6 sm:py-8">
             <Show
               when={subfolders().length + folderNotes().length}
-              fallback={<p class="text-sm text-base-content/60">{t('This folder is empty.')}</p>}
+              fallback={<p class="text-sm text-base-content/60">{t('No subpages yet.')}</p>}
             >
               <ul class="flex flex-col gap-1">
                 <For each={subfolders()}>

@@ -1,8 +1,9 @@
 import { isMenuShortcut } from '@/controls/context-menu';
 import { createEffect, createMemo, createSignal, on, Show } from 'solid-js';
+import { Portal } from 'solid-js/web';
 import { Link, useParams } from '@tanstack/solid-router';
 import { Icon } from '@/controls/icon';
-import { t } from '@/i18n';
+import { language, t } from '@/i18n';
 import { canMoveFolder, folderHeight, folderTrail, type ItemDrop } from '@/services';
 import { useNotesStore, useUiStore } from '@/store';
 import { NewFolderButton, NewNoteButton, openWorkspaceContext } from '@/workspace';
@@ -25,6 +26,41 @@ export function Sidebar() {
     kind: string;
     edge: 'before' | 'after' | 'inside';
   }>();
+  const [pageDetails, setPageDetails] = createSignal<{
+    target: WorkspaceTarget;
+    anchor: HTMLElement;
+  }>();
+  const detailPage = () => {
+    const target = pageDetails()?.target;
+    if (target) return (target.kind === 'note' ? notes() : folders())[target.id];
+  };
+  const detailDate = () => {
+    const page = detailPage();
+    if (!page) return;
+    const date = new Date(page.updatedAt ?? page.createdAt);
+    return Number.isNaN(date.getTime()) ? undefined : date;
+  };
+  function detailEvents(target: WorkspaceTarget) {
+    const show = (event: Event) => {
+      if (!dragged() && event.currentTarget instanceof HTMLElement) {
+        setPageDetails({ target, anchor: event.currentTarget });
+      }
+    };
+    return {
+      onPointerEnter: (event: PointerEvent) => {
+        if (event.pointerType === 'mouse') show(event);
+      },
+      onPointerLeave: () => setPageDetails(undefined),
+      onFocus: (event: FocusEvent) => {
+        if (
+          event.currentTarget instanceof HTMLElement &&
+          event.currentTarget.matches(':focus-visible')
+        )
+          show(event);
+      },
+      onBlur: () => setPageDetails(undefined),
+    };
+  }
   const height = createMemo(() => {
     const source = dragged();
     return source?.kind === 'folder' ? folderHeight(folders(), source.id) : 0;
@@ -197,7 +233,7 @@ export function Sidebar() {
       <button
         type="button"
         class="absolute inset-0 z-10 bg-black/45 sm:hidden"
-        aria-label={t('Close notes list')}
+        aria-label={t('Close page list')}
         tabIndex={-1}
         onClick={() => {
           setSidebarOpen(false);
@@ -212,7 +248,11 @@ export function Sidebar() {
           <span class="text-sm font-medium">{t('Workspace')}</span>
           <NewNoteButton folderId={activeFolder()} iconOnly onCreated={closeOnMobile} />
         </div>
-        <SidebarList rows={rows()} emptyMessage={t('No notes or folders yet.')}>
+        <SidebarList
+          rows={rows()}
+          emptyMessage={t('No pages yet.')}
+          onScroll={() => setPageDetails(undefined)}
+        >
           {(row) => {
             const edge = () =>
               highlight()?.id === row.item.id && highlight()?.kind === row.kind
@@ -248,9 +288,22 @@ export function Sidebar() {
                       to="/folder/$folderId"
                       params={{ folderId: row.item.id }}
                       class={rowClass}
-                      onClick={closeOnMobile}
+                      onClick={() => {
+                        setPageDetails(undefined);
+                        closeOnMobile();
+                      }}
+                      {...detailEvents({ kind: row.kind, id: row.item.id })}
+                      aria-describedby={
+                        pageDetails()?.target.id === row.item.id &&
+                        pageDetails()?.target.kind === row.kind
+                          ? 'sidebar-page-details'
+                          : undefined
+                      }
                       draggable={true}
-                      onDragStart={(event) => startDrag(row, event)}
+                      onDragStart={(event) => {
+                        setPageDetails(undefined);
+                        startDrag(row, event);
+                      }}
                       onDragEnd={clearDrag}
                       onContextMenu={(event) =>
                         openWorkspaceContext(event, { kind: row.kind, id: row.item.id })
@@ -270,9 +323,22 @@ export function Sidebar() {
                     to="/note/$noteId"
                     params={{ noteId: row.item.id }}
                     class={rowClass}
-                    onClick={closeOnMobile}
+                    onClick={() => {
+                      setPageDetails(undefined);
+                      closeOnMobile();
+                    }}
+                    {...detailEvents({ kind: row.kind, id: row.item.id })}
+                    aria-describedby={
+                      pageDetails()?.target.id === row.item.id &&
+                      pageDetails()?.target.kind === row.kind
+                        ? 'sidebar-page-details'
+                        : undefined
+                    }
                     draggable={true}
-                    onDragStart={(event) => startDrag(row, event)}
+                    onDragStart={(event) => {
+                      setPageDetails(undefined);
+                      startDrag(row, event);
+                    }}
                     onDragEnd={clearDrag}
                     onContextMenu={(event) =>
                       openWorkspaceContext(event, { kind: row.kind, id: row.item.id })
@@ -303,6 +369,36 @@ export function Sidebar() {
             );
           }}
         </SidebarList>
+        <Show
+          when={sidebarOpen() && !dragged() && pageDetails()?.anchor.isConnected && detailDate()}
+        >
+          {(date) => {
+            const rect = () => pageDetails()!.anchor.getBoundingClientRect();
+            const content = () =>
+              new Intl.DateTimeFormat(language(), {
+                dateStyle: 'medium',
+                timeStyle: 'short',
+              }).format(date());
+            return (
+              <Portal>
+                <div
+                  id="sidebar-page-details"
+                  role="tooltip"
+                  class="pointer-events-none fixed z-50 w-max max-w-[calc(100vw-1rem)] rounded-box border border-base-300 bg-base-100 px-3 py-2 text-sm text-base-content shadow-lg"
+                  style={{
+                    left: `${Math.max(8, Math.min(rect().right + 8, window.innerWidth - 200))}px`,
+                    top: `${Math.max(8, Math.min(rect().top, window.innerHeight - 80))}px`,
+                  }}
+                >
+                  <div class="text-xs text-base-content/70">
+                    {t(detailPage()?.updatedAt === undefined ? 'Created' : 'Last edited')}
+                  </div>
+                  <time dateTime={date().toISOString()}>{content()}</time>
+                </div>
+              </Portal>
+            );
+          }}
+        </Show>
         <Show when={dragged()}>
           <div
             data-item-drop="root"

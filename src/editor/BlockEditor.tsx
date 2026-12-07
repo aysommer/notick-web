@@ -145,24 +145,33 @@ export function BlockEditor(props: { noteId: string }) {
   }
 
   function chooseCommand(id: string, type: BlockType, before: Bookmark) {
+    const block = byId().get(id);
+    const row = rowById().get(id);
+    if (!block || !row) return;
+    const insert =
+      picker() === id &&
+      Boolean(block.text.trim() || block.type === 'divider' || block.type === 'link');
     setPicker(undefined);
     if (type === 'link') {
       setSlashDismissed(true);
-      setLinkRequest({ before, replace: true });
+      setLinkRequest({ before, replace: !insert });
       return;
     }
-    const row = rowById().get(id);
-    if (!row) return;
-    const next = changeBlock(blocks(), id, {
-      type,
-      text: '',
-      checked: type === 'toDoList' ? false : undefined,
-    });
+    const selected = makeBlock(type);
+    if (type === 'toDoList') selected.checked = false;
+    const next = insert
+      ? insertAfter(blocks(), row, selected)
+      : changeBlock(blocks(), id, { type, text: '', checked: selected.checked });
+    const selectedId = insert ? selected.id : id;
     if (type === 'divider') {
       const paragraph = makeBlock();
-      commit(insertAfter(next, row, paragraph), before, { id: paragraph.id, start: 0, end: 0 });
+      commit(insertAfter(next, { ...row, id: selectedId }, paragraph), before, {
+        id: paragraph.id,
+        start: 0,
+        end: 0,
+      });
     } else {
-      commit(next, before, { id, start: 0, end: 0 });
+      commit(next, before, { id: selectedId, start: 0, end: 0 });
     }
   }
 
@@ -337,7 +346,10 @@ export function BlockEditor(props: { noteId: string }) {
     const sourceId = dragged();
     const source = sourceId === undefined ? undefined : rowById().get(sourceId);
     const target = rowById().get(id);
-    if (!source || !target || source.id === id || source.parentId !== target.parentId) return;
+    if (!source || !target || source.id === id || source.parentId !== target.parentId) {
+      setDropTarget(undefined);
+      return;
+    }
     if (!(event.currentTarget instanceof HTMLElement)) return;
     event.preventDefault();
     const { top, height } = event.currentTarget.getBoundingClientRect();
@@ -431,16 +443,13 @@ export function BlockEditor(props: { noteId: string }) {
   }
 
   function openBlockContext(event: MouseEvent | KeyboardEvent, id: string) {
-    const block = byId().get(id);
     const actions = blockOperations(id);
-    if (block && !block.text.trim() && block.type !== 'divider' && block.type !== 'link') {
-      actions.unshift({
-        label: t('Add block'),
-        icon: 'plus',
-        disabled: false,
-        run: () => openPicker(id),
-      });
-    }
+    actions.push({
+      label: t('Add block'),
+      icon: 'plus',
+      disabled: false,
+      run: () => openPicker(id),
+    });
     setBlockActions(undefined);
     openContextMenu(event, t('Block actions'), actions);
   }
@@ -470,7 +479,7 @@ export function BlockEditor(props: { noteId: string }) {
           });
         }}
         rows={1}
-        aria-label={t('Note title')}
+        aria-label={t('Page title')}
         placeholder={t('Untitled')}
         class="notick-block-input notick-note-title mb-5 w-full rounded bg-transparent text-3xl font-semibold outline-none sm:text-4xl"
         onKeyDown={(event) => {
@@ -495,7 +504,7 @@ export function BlockEditor(props: { noteId: string }) {
             <div
               data-block-id={id}
               data-block-type={block().type}
-              class="notick-block-row group relative"
+              class="notick-block-row relative"
               style={{ 'padding-inline-start': `min(${row().depth * 24}px, 40%)` }}
               onContextMenu={(event) => openBlockContext(event, id)}
               onKeyDown={(event) => {
@@ -516,53 +525,46 @@ export function BlockEditor(props: { noteId: string }) {
                 {(target) => (
                   <span
                     aria-hidden="true"
-                    class="pointer-events-none absolute inset-x-0 h-0.5 rounded bg-primary"
+                    class="pointer-events-none absolute end-0 h-0.5 rounded bg-primary"
+                    style={{ 'inset-inline-start': `min(${row().depth * 24}px, 40%)` }}
                     classList={{ 'bottom-0': target().after, 'top-0': !target().after }}
                   />
                 )}
               </Show>
               <div class="flex items-start gap-1">
-                <Show
-                  when={
-                    block().text.trim() || block().type === 'divider' || block().type === 'link'
-                  }
-                  fallback={
-                    <button
-                      type="button"
-                      class="btn btn-ghost btn-xs btn-square notick-touch-square notick-block-control text-base-content/70"
-                      aria-label={t('Add block')}
-                      aria-expanded={picker() === id}
-                      onPointerDown={(event) => event.preventDefault()}
-                      onClick={() => openPicker(id)}
-                    >
-                      <Icon name="plus" size={16} />
-                    </button>
-                  }
+                <button
+                  type="button"
+                  class="btn btn-ghost btn-xs btn-square notick-touch-square notick-block-control text-base-content/70"
+                  aria-label={t('Add block')}
+                  aria-expanded={picker() === id}
+                  onPointerDown={(event) => event.preventDefault()}
+                  onClick={() => openPicker(id)}
                 >
-                  <button
-                    type="button"
-                    draggable={true}
-                    class="btn btn-ghost btn-xs btn-square notick-touch-square notick-block-control notick-block-handle cursor-grab opacity-0 focus-visible:opacity-100 group-hover:opacity-100"
-                    aria-label={t('Block actions')}
-                    aria-expanded={blockActions() === id}
-                    onClick={() => setBlockActions((current) => (current === id ? undefined : id))}
-                    title={t('Drag or use the up and down arrow keys')}
-                    onDragStart={(event) => {
-                      if (!event.dataTransfer) return;
-                      event.dataTransfer.effectAllowed = 'move';
-                      event.dataTransfer.setData('application/x-notick-block', id);
-                      setBlockActions(undefined);
-                      setDragged(id);
-                    }}
-                    onDragEnd={() => {
-                      setDragged(undefined);
-                      setDropTarget(undefined);
-                    }}
-                    onKeyDown={(event) => moveWithKeyboard(id, event)}
-                  >
-                    <Icon name="grip" size={14} />
-                  </button>
-                </Show>
+                  <Icon name="plus" size={16} />
+                </button>
+                <button
+                  type="button"
+                  draggable={true}
+                  class="btn btn-ghost btn-xs btn-square notick-touch-square notick-block-control notick-block-handle cursor-grab"
+                  aria-label={t('Block actions')}
+                  aria-expanded={blockActions() === id}
+                  onClick={() => setBlockActions((current) => (current === id ? undefined : id))}
+                  title={t('Drag or use the up and down arrow keys')}
+                  onDragStart={(event) => {
+                    if (!event.dataTransfer) return;
+                    event.dataTransfer.effectAllowed = 'move';
+                    event.dataTransfer.setData('application/x-notick-block', id);
+                    setBlockActions(undefined);
+                    setDragged(id);
+                  }}
+                  onDragEnd={() => {
+                    setDragged(undefined);
+                    setDropTarget(undefined);
+                  }}
+                  onKeyDown={(event) => moveWithKeyboard(id, event)}
+                >
+                  <Icon name="grip" size={14} />
+                </button>
                 <BlockInput
                   block={block()}
                   number={row().number}

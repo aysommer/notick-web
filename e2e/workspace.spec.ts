@@ -22,11 +22,11 @@ const legacyWorkspace: NotickDocument = {
 };
 
 function noteTitle(page: Page) {
-  return page.getByRole('main').getByRole('textbox', { name: 'Note title' });
+  return page.getByRole('main').getByRole('textbox', { name: 'Page title' });
 }
 
 async function newNote(page: Page) {
-  await page.getByRole('button', { name: 'New note' }).click();
+  await page.getByRole('button', { name: 'New page', exact: true }).click();
   await expect(page).toHaveURL(/\/note\/[^/]+$/);
 }
 
@@ -101,13 +101,13 @@ test('rejects stale edits and offers a recovery download when the stale tab relo
 
 test('round-trips JSON and keeps the workspace when a backup is invalid', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('button', { name: 'New folder' }).click();
+  await page.getByRole('button', { name: 'New page with subpages' }).click();
   const dialog = page.getByRole('dialog');
-  await dialog.getByLabel('Folder name').fill('Projects');
+  await dialog.getByLabel('Page title').fill('Projects');
   await dialog.getByRole('button', { name: 'Create' }).click();
   await expect(page).toHaveURL(/\/folder\/[^/]+$/);
 
-  await page.getByRole('main').getByRole('button', { name: 'New note' }).click();
+  await page.getByRole('main').getByRole('button', { name: 'New page', exact: true }).click();
   await expect(noteTitle(page)).toBeVisible();
   await noteTitle(page).fill('Plan 📚');
   const url = page.url();
@@ -141,7 +141,7 @@ test('round-trips JSON and keeps the workspace when a backup is invalid', async 
     mimeType: 'application/json',
     buffer: Buffer.from(JSON.stringify(original)),
   });
-  await expect(dialog.getByText('workspace.json · 1 note · 1 folder')).toBeVisible();
+  await expect(dialog.getByText('workspace.json · 2 pages')).toBeVisible();
   await replacement.click();
   await expect(dialog).toHaveCount(0);
   expect(await downloadAfter(page, 'Export JSON')).toEqual(original);

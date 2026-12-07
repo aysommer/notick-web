@@ -31,7 +31,7 @@ export function BlockReference(props: {
         <button type="button" class={classes} data-block-input {...props.events}>
           <Icon name="link" size={16} class="shrink-0" />
           <span class="min-w-0 break-words text-base-content/75">
-            {t('Linked item not found')}
+            {t('Linked page not found')}
             {props.block.text ? ' · ' + props.block.text : ''}
           </span>
         </button>

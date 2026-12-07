@@ -53,7 +53,7 @@ export function parseBackup(text: string): NotickDocument {
   }
 
   const doc = normalizeDocument(raw);
-  if (doc === null) throw new Error('The file is missing required note, folder, or block fields.');
+  if (doc === null) throw new Error('The file is missing required page or block fields.');
 
   const folders = Object.values(doc.folders);
   const knownFolder = (id: string | null) => id === null || Object.hasOwn(doc.folders, id);
@@ -62,7 +62,7 @@ export function parseBackup(text: string): NotickDocument {
     hasCycle(new Map(folders.map(({ id, parentId }) => [id, parentId]))) ||
     Object.values(doc.notes).some(({ folderId }) => !knownFolder(folderId))
   ) {
-    throw new Error('The backup contains missing or circular folder references.');
+    throw new Error('The backup contains missing or circular page references.');
   }
 
   const depths = new Map<string, number>();
@@ -73,7 +73,7 @@ export function parseBackup(text: string): NotickDocument {
       path.push(id);
       if (path.length > MAX_FOLDER_LEVELS) {
         throw new Error(
-          t('Folders can be nested up to {count} levels.', { count: MAX_FOLDER_LEVELS }),
+          t('Pages can be nested up to {count} levels.', { count: MAX_FOLDER_LEVELS }),
         );
       }
       id = doc.folders[id].parentId;
@@ -81,9 +81,7 @@ export function parseBackup(text: string): NotickDocument {
     let depth = id === null ? 0 : depths.get(id)!;
     for (const entry of path.reverse()) depths.set(entry, ++depth);
     if (depth > MAX_FOLDER_LEVELS) {
-      throw new Error(
-        t('Folders can be nested up to {count} levels.', { count: MAX_FOLDER_LEVELS }),
-      );
+      throw new Error(t('Pages can be nested up to {count} levels.', { count: MAX_FOLDER_LEVELS }));
     }
   }
 
@@ -105,7 +103,7 @@ export function parseBackup(text: string): NotickDocument {
       ) ||
       Object.values(entry.notes).some(({ folderId }) => !inside(folderId))
     ) {
-      throw new Error('The backup contains missing or circular folder references.');
+      throw new Error('The backup contains missing or circular page references.');
     }
   }
 

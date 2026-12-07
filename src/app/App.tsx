@@ -40,10 +40,10 @@ export function App() {
       when={hydrated()}
       fallback={
         <main class="p-6">
-          <Show when={loadError()} fallback={<p role="status">{t('Loading notes…')}</p>}>
+          <Show when={loadError()} fallback={<p role="status">{t('Loading pages…')}</p>}>
             <p role="alert">
               {t(
-                'Could not load your notes. Browser storage may be unavailable, or the document may be invalid or from a newer version.',
+                'Could not load your pages. Browser storage may be unavailable, or the document may be invalid or from a newer version.',
               )}
             </p>
             <button type="button" class="btn btn-sm mt-3" onClick={() => window.location.reload()}>

@@ -68,7 +68,11 @@ export function dropItems(
         (item) => item.parentId === drop.parentId && item.id !== source.id,
       ),
     );
-    const updated = insertSibling(siblings, { ...folder, parentId: drop.parentId }, drop);
+    const updated = insertSibling(
+      siblings,
+      { ...folder, parentId: drop.parentId, updatedAt: Date.now() },
+      drop,
+    );
     return updated && { folders: { ...items.folders, ...updated } };
   }
   if (!Object.hasOwn(items.notes, source.id)) return;

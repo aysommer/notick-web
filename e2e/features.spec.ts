@@ -43,9 +43,9 @@ test('prevents creating level 11 and moving a subtree beyond level 10', async ({
   );
   await page.goto('/folder/depth-10');
   const main = page.getByRole('main');
-  await expect(main.getByRole('button', { name: 'New folder' })).toBeDisabled();
+  await expect(main.getByRole('button', { name: 'New page with subpages' })).toBeDisabled();
   await page.goto('/folder/branch');
-  await main.getByLabel('More folder actions').click();
+  await main.getByLabel('More page actions').click();
   await main.getByRole('button', { name: 'Move' }).click();
   const destination = page.getByRole('dialog').getByLabel('Destination');
   await expect(destination.locator('option[value="depth-8"]')).toHaveCount(1);
@@ -55,7 +55,7 @@ test('prevents creating level 11 and moving a subtree beyond level 10', async ({
   await page.getByRole('dialog').getByRole('button', { name: 'Move' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await page.goto('/folder/leaf');
-  await expect(main.getByRole('button', { name: 'New folder' })).toBeDisabled();
+  await expect(main.getByRole('button', { name: 'New page with subpages' })).toBeDisabled();
 });
 
 test('inserts internal folder and note links and copies an item URL', async ({ page, context }) => {
@@ -73,7 +73,7 @@ test('inserts internal folder and note links and copies an item URL', async ({ p
   ]) {
     await text.last().fill('/link');
     await text.last().press('Enter');
-    await dialog.getByLabel('Choose an item').selectOption(id);
+    await dialog.getByLabel('Choose a page').selectOption(id);
     await dialog.getByRole('button', { name: 'Insert link' }).click();
     await expect(main.getByRole('link', { name: label })).toBeVisible();
   }
@@ -81,7 +81,7 @@ test('inserts internal folder and note links and copies an item URL', async ({ p
   await page.reload();
   await main.getByRole('link', { name: 'Leaf' }).click();
   await expect(page).toHaveURL(/\/folder\/leaf$/);
-  await main.getByLabel('More folder actions').click();
+  await main.getByLabel('More page actions').click();
   await main.getByRole('button', { name: 'Copy link' }).click();
   await expect(page.getByText('Link copied.')).toBeVisible();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(page.url());
@@ -106,7 +106,7 @@ test('persists Russian UI and the dark theme from Settings', async ({ page }) =>
   await expect(page.getByRole('button', { name: 'Выгрузить JSON' })).toBeVisible();
   await expect(page.locator('html')).toHaveAttribute('lang', 'ru');
   await page.getByRole('button', { name: 'Поиск', exact: true }).click();
-  await expect(page.getByRole('searchbox', { name: 'Поиск по заметкам и папкам' })).toBeFocused();
+  await expect(page.getByRole('searchbox', { name: 'Поиск по страницам' })).toBeFocused();
 });
 
 test.describe('mobile workspace', () => {

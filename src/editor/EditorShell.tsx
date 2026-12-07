@@ -44,7 +44,7 @@ export function EditorShell() {
           when={note()?.id}
           fallback={
             <div class="flex h-full flex-col items-center justify-center text-center">
-              <p class="text-sm text-base-content/50">{t('Note not found.')}</p>
+              <p class="text-sm text-base-content/50">{t('Page not found.')}</p>
             </div>
           }
         >
