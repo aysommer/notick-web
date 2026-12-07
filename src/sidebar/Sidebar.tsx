@@ -266,10 +266,7 @@ export function Sidebar() {
                 onDragOver={(event) => dragTarget(row, event)}
                 onDrop={(event) => dragTarget(row, event)}
               >
-                <Show
-                  when={row.hasChildren}
-                  fallback={<span aria-hidden="true" class="w-6 shrink-0 max-sm:w-11" />}
-                >
+                <Show when={row.hasChildren}>
                   <button
                     type="button"
                     class="notick-page-chevron btn btn-ghost btn-xs btn-square notick-touch-square rounded-md"
