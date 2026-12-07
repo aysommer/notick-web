@@ -161,6 +161,15 @@ test('shows the last edit time when hovering a page in the sidebar', async ({ pa
   await expect(details).toContainText('Created');
   await page.getByRole('textbox', { name: 'Text', exact: true }).hover();
   await expect(details).toHaveCount(0);
+
+  await row.click();
+  await expect(row).toHaveAttribute('aria-current', 'page');
+  await expect(row).toHaveCSS('outline-style', 'none');
+  await row.press('ArrowDown');
+  const nextRow = sidebar.getByRole('link', { name: 'Second note' });
+  await expect(nextRow).toBeFocused();
+  await expect(nextRow).toHaveCSS('outline-style', 'solid');
+  await expect(nextRow).toHaveCSS('outline-width', '1px');
 });
 
 test('reimports an editable Markdown workspace outline and appends a plain Markdown note', async ({

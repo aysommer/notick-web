@@ -70,6 +70,15 @@ body {
   background: var(--notick-selection);
 }
 
+.notick-page-row [data-row-link]:focus {
+  outline: none;
+}
+
+.notick-page-row [data-row-link]:focus-visible {
+  outline: 1px solid var(--color-primary);
+  outline-offset: -2px;
+}
+
 @media (hover: hover) and (pointer: fine) {
   .notick-page-actions {
     opacity: 0;
