@@ -5,6 +5,7 @@ import {
   type Folder,
   type Note,
   type NotickDocument,
+  type TrashEntry,
 } from '@/types';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -46,6 +47,7 @@ function isNote(value: unknown, id: string): value is Note {
     isRecord(value) &&
     id.length > 0 &&
     value.id === id &&
+    (value.order === undefined || Number.isFinite(value.order)) &&
     isNullableId(value.folderId) &&
     typeof value.title === 'string' &&
     (value.icon === undefined || typeof value.icon === 'string') &&
@@ -61,6 +63,7 @@ function isFolder(value: unknown, id: string): value is Folder {
     isRecord(value) &&
     id.length > 0 &&
     value.id === id &&
+    (value.order === undefined || Number.isFinite(value.order)) &&
     isNullableId(value.parentId) &&
     typeof value.name === 'string' &&
     Number.isFinite(value.createdAt)
@@ -74,18 +77,54 @@ function isEntityMap<T>(
   return isRecord(value) && Object.entries(value).every(([id, entity]) => isEntity(entity, id));
 }
 
+function isTrashEntry(value: unknown): value is TrashEntry {
+  return (
+    isRecord(value) &&
+    isLinkTarget(value.target) &&
+    isRecord(value.target) &&
+    typeof value.target.id === 'string' &&
+    Number.isFinite(value.deletedAt) &&
+    isEntityMap(value.notes, isNote) &&
+    isEntityMap(value.folders, isFolder) &&
+    (value.target.kind === 'note'
+      ? Object.hasOwn(value.notes, value.target.id) &&
+        Object.keys(value.notes).length === 1 &&
+        Object.keys(value.folders).length === 0
+      : Object.hasOwn(value.folders, value.target.id))
+  );
+}
+
 /** Validates the v1 document without dropping records from an invalid snapshot. */
 export function normalizeDocument(raw: unknown): NotickDocument | null {
   if (
     !isRecord(raw) ||
     raw.version !== DOCUMENT_VERSION ||
     !isEntityMap(raw.notes, isNote) ||
-    !isEntityMap(raw.folders, isFolder)
+    !isEntityMap(raw.folders, isFolder) ||
+    (raw.trash !== undefined && (!Array.isArray(raw.trash) || !raw.trash.every(isTrashEntry)))
   ) {
     return null;
   }
 
-  return { version: DOCUMENT_VERSION, notes: raw.notes, folders: raw.folders };
+  const trash = raw.trash as TrashEntry[] | undefined;
+  const noteIds = new Set(Object.keys(raw.notes));
+  const folderIds = new Set(Object.keys(raw.folders));
+  for (const entry of trash ?? []) {
+    for (const id of Object.keys(entry.notes)) {
+      if (noteIds.has(id)) return null;
+      noteIds.add(id);
+    }
+    for (const id of Object.keys(entry.folders)) {
+      if (folderIds.has(id)) return null;
+      folderIds.add(id);
+    }
+  }
+  return {
+    version: DOCUMENT_VERSION,
+    notes: raw.notes,
+    folders: raw.folders,
+    ...(trash?.length ? { trash } : {}),
+  };
 }
 
 /** A fresh empty document at the current schema version. */

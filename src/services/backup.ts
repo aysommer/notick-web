@@ -1,5 +1,5 @@
 import { t } from '@/i18n';
-import { MAX_FOLDER_LEVELS } from './folders';
+import { folderTrail, MAX_FOLDER_LEVELS } from './folders';
 import { DOCUMENT_VERSION, type Block, type NotickDocument } from '@/types';
 import { normalizeDocument } from './document';
 
@@ -91,15 +91,37 @@ export function parseBackup(text: string): NotickDocument {
     throw new Error('The backup contains duplicate block IDs or invalid nested blocks.');
   }
 
+  for (const entry of doc.trash ?? []) {
+    if (Object.values(entry.notes).some(({ blocks }) => !validBlockTree(blocks))) {
+      throw new Error('The backup contains duplicate block IDs or invalid nested blocks.');
+    }
+    if (entry.target.kind !== 'folder') continue;
+    const root = entry.folders[entry.target.id];
+    const inside = (id: string | null) => id !== null && Object.hasOwn(entry.folders, id);
+    if (
+      inside(root.parentId) ||
+      Object.values(entry.folders).some(
+        (folder) => folderTrail(entry.folders, folder.id)[0]?.id !== root.id,
+      ) ||
+      Object.values(entry.notes).some(({ folderId }) => !inside(folderId))
+    ) {
+      throw new Error('The backup contains missing or circular folder references.');
+    }
+  }
+
   return doc;
 }
 
 export function downloadBackup(doc: NotickDocument) {
-  const blob = new Blob([JSON.stringify(doc, null, 2)], { type: 'application/json' });
+  downloadText(JSON.stringify(doc, null, 2), 'json', 'application/json');
+}
+
+export function downloadText(text: string, extension: string, type: string) {
+  const blob = new Blob([text], { type });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
-  link.download = `notick-${new Date().toISOString().slice(0, 10)}.json`;
+  link.download = `notick-${new Date().toISOString().slice(0, 10)}.${extension}`;
   document.body.append(link);
   try {
     link.click();

@@ -3,7 +3,7 @@ import { For, Show } from 'solid-js';
 import { Link, useNavigate, useParams } from '@tanstack/solid-router';
 import { Topbar } from '@/app';
 import { Icon } from '@/controls/icon';
-import { folderTrail } from '@/services';
+import { folderTrail, orderedItems } from '@/services';
 import { useNotesStore } from '@/store';
 import { NewFolderButton, NewNoteButton, WorkspaceActions } from '@/workspace';
 
@@ -18,11 +18,13 @@ export function FolderView() {
     return Object.hasOwn(folders(), id) ? folders()[id] : undefined;
   };
   const subfolders = () =>
-    Object.values(folders()).filter(
-      ({ id, parentId }) => parentId === params().folderId && id !== parentId,
+    orderedItems(
+      Object.values(folders()).filter(
+        ({ id, parentId }) => parentId === params().folderId && id !== parentId,
+      ),
     );
   const folderNotes = () =>
-    Object.values(notes()).filter(({ folderId }) => folderId === params().folderId);
+    orderedItems(Object.values(notes()).filter(({ folderId }) => folderId === params().folderId));
 
   return (
     <div class="flex h-full min-w-0 flex-1 flex-col">

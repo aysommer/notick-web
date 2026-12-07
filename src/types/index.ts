@@ -39,6 +39,7 @@ export interface Block {
 export interface Note {
   id: string;
   folderId: string | null;
+  order?: number;
   title: string;
   /** emoji icon shown in the sidebar */
   icon?: string;
@@ -51,7 +52,15 @@ export interface Folder {
   id: string;
   name: string;
   parentId: string | null;
+  order?: number;
   createdAt: number;
+}
+
+export interface TrashEntry {
+  target: WorkspaceTarget;
+  deletedAt: number;
+  notes: Record<string, Note>;
+  folders: Record<string, Folder>;
 }
 
 /** The exported JSON shape (F4: export / import). */
@@ -59,6 +68,7 @@ export interface NotickDocument {
   version: number;
   notes: Record<string, Note>;
   folders: Record<string, Folder>;
+  trash?: TrashEntry[];
 }
 
 export const DOCUMENT_VERSION = 1;

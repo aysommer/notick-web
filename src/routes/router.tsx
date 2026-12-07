@@ -94,6 +94,7 @@ const Home = lazy(() => import('@/views/home'));
 const FolderView = lazy(() => import('@/views/folder'));
 const NoteView = lazy(() => import('@/editor'));
 const Settings = lazy(() => import('@/views/settings'));
+const Trash = lazy(() => import('@/views/trash'));
 
 const rootRoute = createRootRoute({ component: AppShell });
 
@@ -121,7 +122,19 @@ const settingsRoute = createRoute({
   component: () => withSuspense(Settings),
 });
 
-const routeTree = rootRoute.addChildren([indexRoute, noteRoute, folderRoute, settingsRoute]);
+const trashRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/trash',
+  component: () => withSuspense(Trash),
+});
+
+const routeTree = rootRoute.addChildren([
+  indexRoute,
+  noteRoute,
+  folderRoute,
+  settingsRoute,
+  trashRoute,
+]);
 
 function RouteError(props: ErrorComponentProps) {
   return (

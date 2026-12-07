@@ -1,5 +1,5 @@
 import { create } from 'solid-zustand';
-import type { Block, Folder, Note, NotickDocument } from '@/types';
+import type { Block, Folder, Note, NotickDocument, TrashEntry, WorkspaceTarget } from '@/types';
 import { DOCUMENT_VERSION } from '@/types';
 import {
   canCreateFolder,
@@ -7,6 +7,9 @@ import {
   createId,
   createIndexedDbAdapter,
   type SaveResult,
+  type ItemDrop,
+  dropItems,
+  trashItem,
 } from '@/services';
 
 /**
@@ -16,11 +19,15 @@ import {
 interface NotesState {
   notes: Record<string, Note>;
   folders: Record<string, Folder>;
+  trash: TrashEntry[];
   hydrated: boolean;
   saveError: string | null;
   recoveryDocument: NotickDocument | null;
 
-  hydrate: (notes: Record<string, Note>, folders: Record<string, Folder>) => void;
+  hydrate: (doc: NotickDocument) => void;
+  dropItem: (target: WorkspaceTarget, drop: ItemDrop) => boolean;
+  restoreItem: (target: WorkspaceTarget) => void;
+  purgeTrash: (target?: WorkspaceTarget) => void;
   createNote: (folderId: string | null) => Note;
   renameNote: (id: string, title: string) => void;
   updateNoteBlocks: (id: string, blocks: Block[]) => void;
@@ -61,34 +68,46 @@ export async function loadStoredDocument(): Promise<NotickDocument | null> {
 }
 
 export function getWorkspaceDocument(): NotickDocument {
-  const { notes, folders } = useNotesStore.getState();
-  return { version: DOCUMENT_VERSION, notes, folders };
+  return workspaceSnapshot(useNotesStore.getState());
 }
 
 /** Updates the live workspace only after storage accepts the replacement. */
 export async function replaceWorkspace(doc: NotickDocument): Promise<SaveResult> {
   const result = await storage.replace(doc);
   if (result === 'saved') {
-    useNotesStore.setState({ notes: doc.notes, folders: doc.folders, saveError: null });
+    useNotesStore.setState({
+      notes: doc.notes,
+      folders: doc.folders,
+      trash: doc.trash ?? [],
+      saveError: null,
+    });
   }
   return result;
 }
 
+function workspaceSnapshot({ notes, folders, trash }: NotesState): NotickDocument {
+  return { version: DOCUMENT_VERSION, notes, folders, ...(trash.length ? { trash } : {}) };
+}
+
 /** Queues a snapshot of the current workspace. */
 function persist(get: () => NotesState) {
-  const { notes, folders } = get();
-  void storage.save({ version: DOCUMENT_VERSION, notes, folders });
+  void storage.save(workspaceSnapshot(get()));
+}
+
+function matchesTarget(entry: TrashEntry, target: WorkspaceTarget) {
+  return entry.target.kind === target.kind && entry.target.id === target.id;
 }
 
 export const useNotesStore = create<NotesState>((set, get) => ({
   notes: {},
   folders: {},
+  trash: [],
   hydrated: false,
   saveError: null,
   recoveryDocument: null,
 
-  hydrate: (notes, folders) => {
-    set(() => ({ notes, folders, hydrated: true }));
+  hydrate: (doc) => {
+    set({ notes: doc.notes, folders: doc.folders, trash: doc.trash ?? [], hydrated: true });
   },
 
   createNote: (folderId) => {
@@ -124,12 +143,7 @@ export const useNotesStore = create<NotesState>((set, get) => ({
   },
 
   deleteNote: (id) => {
-    if (!Object.hasOwn(get().notes, id)) return;
-    set((s) => {
-      const { [id]: _removed, ...rest } = s.notes;
-      return { notes: rest };
-    });
-    persist(get);
+    removeItem({ kind: 'note', id });
   },
 
   moveNote: (id, folderId) => {
@@ -180,24 +194,56 @@ export const useNotesStore = create<NotesState>((set, get) => ({
   },
 
   deleteFolder: (id) => {
-    if (!Object.hasOwn(get().folders, id)) return;
-    set((s) => {
-      const { [id]: removed, ...rest } = s.folders;
-      const folders = Object.fromEntries(
-        Object.entries(rest).map(([fid, folder]) => [
-          fid,
-          folder.parentId === id ? { ...folder, parentId: removed.parentId } : folder,
-        ]),
-      );
-      // Orphan notes move to "no folder" instead of being lost.
-      const notes = Object.fromEntries(
-        Object.entries(s.notes).map(([nid, note]) => [
-          nid,
-          note.folderId === id ? { ...note, folderId: null } : note,
-        ]),
-      );
-      return { folders, notes };
-    });
+    removeItem({ kind: 'folder', id });
+  },
+
+  dropItem: (target, drop) => {
+    const changes = dropItems(get(), target, drop);
+    if (!changes) return false;
+    set(changes);
+    persist(get);
+    return true;
+  },
+
+  restoreItem: (target) => {
+    const state = get();
+    const entry = state.trash.find((entry) => matchesTarget(entry, target));
+    if (!entry) return;
+    const notes = { ...state.notes, ...entry.notes };
+    const folders = { ...state.folders, ...entry.folders };
+    if (target.kind === 'folder') {
+      const root = entry.folders[target.id];
+      if (!canMoveFolder(folders, root.id, root.parentId))
+        folders[root.id] = { ...root, parentId: null };
+    } else {
+      const note = entry.notes[target.id];
+      if (note.folderId !== null && !Object.hasOwn(folders, note.folderId))
+        notes[note.id] = { ...note, folderId: null };
+    }
+    set({ notes, folders, trash: state.trash.filter((item) => item !== entry) });
+    persist(get);
+  },
+
+  purgeTrash: (target) => {
+    set((state) => ({
+      trash: target ? state.trash.filter((entry) => !matchesTarget(entry, target)) : [],
+    }));
     persist(get);
   },
 }));
+
+function removeItem(target: WorkspaceTarget) {
+  const state = useNotesStore.getState();
+  const entry = trashItem(state, target);
+  if (!entry) return;
+  useNotesStore.setState({
+    notes: Object.fromEntries(
+      Object.entries(state.notes).filter(([id]) => !Object.hasOwn(entry.notes, id)),
+    ),
+    folders: Object.fromEntries(
+      Object.entries(state.folders).filter(([id]) => !Object.hasOwn(entry.folders, id)),
+    ),
+    trash: [...state.trash, entry],
+  });
+  persist(useNotesStore.getState);
+}

@@ -64,6 +64,7 @@ export function BlockEditor(props: { noteId: string }) {
   const rowById = createMemo(() => new Map(rows().map((row) => [row.id, row])));
   const [active, setActive] = createSignal<string | null>(null);
   const [slashDismissed, setSlashDismissed] = createSignal(false);
+  const [picker, setPicker] = createSignal<string>();
   const [option, setOption] = createSignal(0);
   const [linkRequest, setLinkRequest] = createSignal<{ before: Bookmark; replace: boolean }>();
   const [blockActions, setBlockActions] = createSignal<string>();
@@ -77,6 +78,7 @@ export function BlockEditor(props: { noteId: string }) {
 
   const commands = createMemo(() => {
     const id = active();
+    if (id !== null && picker() === id) return blockCommands;
     const block = id === null ? undefined : byId().get(id);
     if (!block || slashDismissed() || !/^\/[^\n]*$/.test(block.text)) return [];
     const query = block.text.slice(1).trim().toLowerCase();
@@ -142,6 +144,7 @@ export function BlockEditor(props: { noteId: string }) {
   }
 
   function chooseCommand(id: string, type: BlockType, before: Bookmark) {
+    setPicker(undefined);
     if (type === 'link') {
       setSlashDismissed(true);
       setLinkRequest({ before, replace: true });
@@ -187,6 +190,7 @@ export function BlockEditor(props: { noteId: string }) {
   }
 
   function onInput(id: string, element: HTMLTextAreaElement) {
+    setPicker(undefined);
     const block = byId().get(id);
     const after = getBookmark(id, element);
     const before = inputBookmark?.id === id ? inputBookmark : after;
@@ -223,7 +227,10 @@ export function BlockEditor(props: { noteId: string }) {
       if (event.key === 'Enter' || event.key === 'Escape') {
         event.preventDefault();
         if (event.key === 'Enter') chooseCommand(id, choices[option()].type, before);
-        else setSlashDismissed(true);
+        else {
+          setPicker(undefined);
+          setSlashDismissed(true);
+        }
         return;
       }
     }
@@ -451,29 +458,52 @@ export function BlockEditor(props: { noteId: string }) {
                 )}
               </Show>
               <div class="flex items-start gap-1">
-                <button
-                  type="button"
-                  draggable={true}
-                  class="btn btn-ghost btn-xs btn-square notick-touch-square notick-block-handle cursor-grab opacity-0 focus-visible:opacity-100 group-hover:opacity-100"
-                  aria-label={t('Block actions')}
-                  aria-expanded={blockActions() === id}
-                  onClick={() => setBlockActions((current) => (current === id ? undefined : id))}
-                  title={t('Drag or use the up and down arrow keys')}
-                  onDragStart={(event) => {
-                    if (!event.dataTransfer) return;
-                    event.dataTransfer.effectAllowed = 'move';
-                    event.dataTransfer.setData('application/x-notick-block', id);
-                    setBlockActions(undefined);
-                    setDragged(id);
-                  }}
-                  onDragEnd={() => {
-                    setDragged(undefined);
-                    setDropTarget(undefined);
-                  }}
-                  onKeyDown={(event) => moveWithKeyboard(id, event)}
+                <Show
+                  when={
+                    block().text.trim() || block().type === 'divider' || block().type === 'link'
+                  }
+                  fallback={
+                    <button
+                      type="button"
+                      class="btn btn-ghost btn-xs btn-square notick-touch-square text-base-content/70"
+                      aria-label={t('Add block')}
+                      aria-expanded={picker() === id}
+                      onPointerDown={(event) => event.preventDefault()}
+                      onClick={() => {
+                        setPicker((current) => (current === id ? undefined : id));
+                        setBlockActions(undefined);
+                        setOption(0);
+                        focus({ id, start: 0, end: 0 });
+                      }}
+                    >
+                      <Icon name="plus" size={16} />
+                    </button>
+                  }
                 >
-                  <Icon name="grip" size={14} />
-                </button>
+                  <button
+                    type="button"
+                    draggable={true}
+                    class="btn btn-ghost btn-xs btn-square notick-touch-square notick-block-handle cursor-grab opacity-0 focus-visible:opacity-100 group-hover:opacity-100"
+                    aria-label={t('Block actions')}
+                    aria-expanded={blockActions() === id}
+                    onClick={() => setBlockActions((current) => (current === id ? undefined : id))}
+                    title={t('Drag or use the up and down arrow keys')}
+                    onDragStart={(event) => {
+                      if (!event.dataTransfer) return;
+                      event.dataTransfer.effectAllowed = 'move';
+                      event.dataTransfer.setData('application/x-notick-block', id);
+                      setBlockActions(undefined);
+                      setDragged(id);
+                    }}
+                    onDragEnd={() => {
+                      setDragged(undefined);
+                      setDropTarget(undefined);
+                    }}
+                    onKeyDown={(event) => moveWithKeyboard(id, event)}
+                  >
+                    <Icon name="grip" size={14} />
+                  </button>
+                </Show>
                 <BlockInput
                   block={block()}
                   number={row().number}
@@ -486,6 +516,7 @@ export function BlockEditor(props: { noteId: string }) {
                   }}
                   onBlur={() => {
                     if (active() === id) setActive(null);
+                    if (picker() === id) setPicker(undefined);
                     typing = null;
                     inputBookmark = null;
                   }}

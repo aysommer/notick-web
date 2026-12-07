@@ -64,7 +64,10 @@ export function WorkspaceDialog(props: {
             type="submit"
             disabled={busy() || props.submitDisabled}
             class="btn"
-            classList={{ 'btn-error': props.destructive, 'btn-primary': !props.destructive }}
+            classList={{
+              'btn-error notick-destructive': props.destructive,
+              'btn-primary': !props.destructive,
+            }}
           >
             {props.submitLabel}
           </button>

@@ -4,6 +4,9 @@ import { russian } from './ru';
 export type Language = 'en' | 'ru';
 export type Theme = 'light' | 'dark';
 
+export const accents = ['amber', 'blue', 'green', 'violet'] as const;
+export type Accent = (typeof accents)[number];
+
 function preference(key: string) {
   try {
     return localStorage.getItem('notick:' + key);
@@ -25,7 +28,18 @@ const [language, updateLanguage] = createSignal<Language>(
 );
 const [theme, updateTheme] = createSignal<Theme>(preference('theme') === 'dark' ? 'dark' : 'light');
 
-export { language, theme };
+const storedAccent = preference('accent');
+const [accent, updateAccent] = createSignal<Accent>(
+  accents.find((value) => value === storedAccent) ?? 'amber',
+);
+
+export function setAccent(value: Accent) {
+  updateAccent(value);
+  document.documentElement.dataset.accent = value;
+  savePreference('accent', value);
+}
+
+export { accent, language, theme };
 
 export function setLanguage(value: Language) {
   updateLanguage(value);
@@ -41,6 +55,7 @@ export function setTheme(value: Theme) {
 
 if (typeof document !== 'undefined') {
   document.documentElement.lang = language();
+  document.documentElement.dataset.accent = accent();
   document.documentElement.dataset.theme = theme() === 'dark' ? 'notick-dark' : 'notick';
 }
 

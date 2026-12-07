@@ -55,7 +55,8 @@ schema version for future migrations. Types are in `src/types/index.ts`.
 ## Workspace
 
 Folders can be nested up to ten levels, with a top-level folder counting as
-level one. Use the item menu to copy a note or folder URL. In a note, choose
+level one. Drag items in the sidebar to move or reorder them. Deleted items
+can be restored from Trash. Use the item menu to copy a note or folder URL. In a note, choose
 **Link** from the slash menu or use **Insert link** in a block’s actions.
 These links open existing items on the same origin and browser profile.
 
@@ -64,9 +65,16 @@ block text, and folder names. Results highlight matching words.
 
 ## Settings and backups
 
-Use **Settings** to choose English or Russian and the light or dark theme.
-Preferences are saved in the current browser. Export the entire workspace as
-JSON or import a backup to replace the current workspace after confirmation.
+Use **Settings** to choose English or Russian, a light or dark theme, and one
+of four accent colors. Preferences are saved in the current browser.
+
+Export the workspace as JSON or Markdown. Both formats preserve folders,
+notes, and Trash. The Markdown export includes a readable outline followed by
+note content. Keep the metadata comments to reimport it as a workspace. If you
+edit a note’s Markdown section, the import rebuilds that note’s blocks from
+the edited text. A plain Markdown file is imported as a new note at the root.
+
+Importing a workspace backup replaces the current workspace after confirmation.
 The app supports backups using schema version 1.
 
 Existing browser data is copied from `localStorage` into IndexedDB on first load.

@@ -15,7 +15,7 @@ export function App() {
     try {
       const stored = await loadStoredDocument();
       const doc = stored ?? (import.meta.env.DEV ? createSeedDocument() : createEmptyDocument());
-      hydrate(doc.notes, doc.folders);
+      hydrate(doc);
     } catch (error) {
       console.warn('notick: failed to load document', error);
       setLoadError(true);

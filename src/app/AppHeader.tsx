@@ -50,18 +50,13 @@ export function AppHeader() {
       <div class="ml-auto flex min-w-0 items-center gap-1 sm:gap-2">
         <button
           type="button"
-          class="btn btn-ghost btn-sm gap-2 sm:min-w-48 sm:justify-start sm:border-base-300"
+          class="btn btn-ghost btn-sm btn-square notick-touch-square"
           aria-label={t('Search')}
+          title={t('Search')}
+          aria-keyshortcuts="Control+k Meta+k"
           onClick={showSearch}
         >
           <Icon name="search" size={18} />
-          <span>{t('Search')}</span>
-          <kbd
-            aria-hidden="true"
-            class="ml-auto hidden rounded border border-base-300 px-1 text-xs text-base-content/70 sm:inline"
-          >
-            Ctrl+K
-          </kbd>
         </button>
         <Link
           to="/settings"

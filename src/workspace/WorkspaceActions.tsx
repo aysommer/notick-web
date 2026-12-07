@@ -21,6 +21,7 @@ const actionLabels = {
   delete: 'Delete',
   link: 'Copy link',
 };
+const actionIcons = { rename: 'edit', move: 'move', icon: 'smile', delete: 'trash', link: 'link' };
 type Action = keyof typeof actionLabels;
 
 function NameField(props: { value?: string; label: string }) {
@@ -227,7 +228,7 @@ export function WorkspaceActions(props: { item: Note | Folder }) {
         >
           <Icon name="more-horizontal" size={16} />
         </summary>
-        <div class="dropdown-content menu z-30 w-36 rounded-box border border-base-300 bg-base-100 p-1 shadow">
+        <div class="dropdown-content menu z-30 w-max min-w-40 max-w-[calc(100vw-1rem)] rounded-box border border-base-300 bg-base-100 p-1 shadow">
           <For
             each={
               kind() === 'note'
@@ -238,7 +239,7 @@ export function WorkspaceActions(props: { item: Note | Folder }) {
             {(operation) => (
               <button
                 type="button"
-                class="btn btn-ghost btn-sm justify-start"
+                class="btn btn-ghost btn-sm justify-start gap-2 text-left"
                 classList={{ 'text-error': operation === 'delete' }}
                 onClick={() => {
                   menu.open = false;
@@ -253,7 +254,16 @@ export function WorkspaceActions(props: { item: Note | Folder }) {
                   }
                 }}
               >
-                {t(actionLabels[operation])}
+                <Icon name={actionIcons[operation]} size={16} class="shrink-0" />
+                <span>
+                  {t(
+                    operation === 'icon'
+                      ? 'Icon'
+                      : operation === 'link'
+                        ? 'Copy link'
+                        : actionLabels[operation],
+                  )}
+                </span>
               </button>
             )}
           </For>
@@ -352,10 +362,10 @@ export function WorkspaceActions(props: { item: Note | Folder }) {
               </label>
             </Show>
             <Show when={operation === 'delete'}>
-              <p>{t('Delete “{name}”?', { name: label() || t('Untitled') })}</p>
+              <p>{t('Move “{name}” to Trash?', { name: label() || t('Untitled') })}</p>
               <Show when={kind() === 'folder'}>
                 <p class="text-sm text-base-content/70">
-                  {t('Notes will move to the workspace root. Subfolders will move up one level.')}
+                  {t('The folder and all of its contents will go to Trash.')}
                 </p>
               </Show>
             </Show>

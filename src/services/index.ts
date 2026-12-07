@@ -12,3 +12,5 @@ export {
 export { createNoteSearch, highlightMatches, searchExcerpt, searchTerms } from './search';
 export { parseBackup, downloadBackup } from './backup';
 export { createIndexedDbAdapter } from './indexedDb';
+export { dropItems, orderedItems, trashItem, type ItemDrop } from './workspaceItems';
+export { downloadMarkdown, parseMarkdown } from './markdown';

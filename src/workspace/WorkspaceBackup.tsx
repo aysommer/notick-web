@@ -1,7 +1,7 @@
 import { createSignal, onCleanup, Show } from 'solid-js';
 import { Icon } from '@/controls/icon';
 import { countLabel, t } from '@/i18n';
-import { downloadBackup, parseBackup } from '@/services';
+import { downloadBackup, downloadMarkdown, parseBackup, parseMarkdown } from '@/services';
 import { getWorkspaceDocument, replaceWorkspace } from '@/store';
 import type { NotickDocument } from '@/types';
 import { WorkspaceDialog } from './WorkspaceDialog';
@@ -9,10 +9,11 @@ import { WorkspaceDialog } from './WorkspaceDialog';
 interface BackupFile {
   name: string;
   doc: NotickDocument;
+  append: boolean;
 }
 
 export function WorkspaceBackup() {
-  const [open, setOpen] = createSignal(false);
+  const [format, setFormat] = createSignal<'json' | 'markdown'>();
   const [backup, setBackup] = createSignal<BackupFile>();
   const [reading, setReading] = createSignal(false);
   const [error, setError] = createSignal('');
@@ -33,7 +34,7 @@ export function WorkspaceBackup() {
 
   function close() {
     fileRevision++;
-    setOpen(false);
+    setFormat(undefined);
     setReading(false);
     setBackup(undefined);
     setError('');
@@ -46,8 +47,13 @@ export function WorkspaceBackup() {
     setReading(Boolean(file));
     if (!file) return;
     try {
-      const doc = parseBackup(await file.text());
-      if (revision === fileRevision) setBackup({ name: file.name, doc });
+      const mode = format();
+      const text = await file.text();
+      const backup =
+        mode === 'markdown'
+          ? parseMarkdown(text, file.name)
+          : { doc: parseBackup(text), append: false };
+      if (revision === fileRevision) setBackup({ name: file.name, ...backup });
     } catch (problem) {
       if (revision === fileRevision) {
         setError(problem instanceof Error ? problem.message : 'Could not read the backup file.');
@@ -62,9 +68,13 @@ export function WorkspaceBackup() {
     if (!file) return false;
     setError('');
     try {
-      const result = await replaceWorkspace(file.doc);
+      const workspace = getWorkspaceDocument();
+      const doc = file.append
+        ? { ...workspace, notes: { ...workspace.notes, ...file.doc.notes } }
+        : file.doc;
+      const result = await replaceWorkspace(doc);
       if (result === 'saved') {
-        showNotice('Workspace restored from backup.');
+        showNotice(file.append ? 'Markdown note imported.' : 'Workspace restored from backup.');
         return true;
       }
       setError(
@@ -78,9 +88,10 @@ export function WorkspaceBackup() {
     return false;
   }
 
-  function exportWorkspace() {
+  function exportWorkspace(mode: 'json' | 'markdown' = 'json') {
     try {
-      downloadBackup(getWorkspaceDocument());
+      const download = mode === 'markdown' ? downloadMarkdown : downloadBackup;
+      download(getWorkspaceDocument());
     } catch {
       setError('Could not download the workspace backup.');
     }
@@ -88,67 +99,98 @@ export function WorkspaceBackup() {
 
   return (
     <>
-      <div class="flex flex-wrap gap-2">
-        <button type="button" class="btn btn-outline" onClick={exportWorkspace}>
-          <Icon name="download" size={16} /> {t('Export JSON')}
+      <div class="grid w-full min-w-0 grid-cols-2 gap-2 sm:w-auto">
+        <button
+          type="button"
+          class="btn btn-outline min-w-0 px-2 text-center leading-tight whitespace-normal"
+          onClick={() => exportWorkspace()}
+        >
+          {t('Export JSON')}
         </button>
         <button
           type="button"
-          class="btn btn-ghost"
+          class="btn btn-outline min-w-0 px-2 text-center leading-tight whitespace-normal"
+          onClick={() => exportWorkspace('markdown')}
+        >
+          {t('Export Markdown')}
+        </button>
+        <button
+          type="button"
+          class="btn btn-ghost min-w-0 px-2 text-center leading-tight whitespace-normal"
           onClick={() => {
             setError('');
-            setOpen(true);
+            setFormat('json');
           }}
         >
           {t('Import JSON')}
         </button>
+        <button
+          type="button"
+          class="btn btn-ghost min-w-0 px-2 text-center leading-tight whitespace-normal"
+          onClick={() => {
+            setError('');
+            setFormat('markdown');
+          }}
+        >
+          {t('Import Markdown')}
+        </button>
       </div>
-      <Show when={!open() && error()}>
+      <Show when={!format() && error()}>
         <p role="alert" class="text-sm text-error">
           {t(error())}
         </p>
       </Show>
-      <Show when={open()}>
-        <WorkspaceDialog
-          title={t('Workspace backup')}
-          submitLabel={t('Replace workspace')}
-          submitDisabled={reading() || !backup()}
-          destructive
-          onClose={close}
-          onSubmit={importBackup}
-        >
-          <button type="button" class="btn btn-ghost btn-sm" onClick={exportWorkspace}>
-            <Icon name="download" size={16} /> {t('Export current workspace')}
-          </button>
-          <label class="flex flex-col gap-2 text-sm">
-            {t('Import JSON')}
-            <input
-              type="file"
-              class="file-input w-full"
-              accept=".json,application/json"
-              onChange={(event) => void selectFile(event.currentTarget.files?.[0])}
-            />
-          </label>
-          <Show when={reading()}>
-            <p role="status">{t('Reading backup…')}</p>
-          </Show>
-          <Show when={backup()}>
-            {(file) => (
-              <div class="space-y-1 text-sm">
-                <p class="break-all">
-                  {file().name} · {countLabel(Object.keys(file().doc.notes).length, 'note')} ·{' '}
-                  {countLabel(Object.keys(file().doc.folders).length, 'folder')}
-                </p>
-                <p>{t('This will replace all current notes and folders.')}</p>
-              </div>
-            )}
-          </Show>
-          <Show when={t(error())}>
-            <p role="alert" class="text-sm text-error">
-              {t(error())}
-            </p>
-          </Show>
-        </WorkspaceDialog>
+      <Show when={format()} keyed>
+        {(mode) => (
+          <WorkspaceDialog
+            title={t(mode === 'markdown' ? 'Import Markdown' : 'Workspace backup')}
+            submitLabel={t(backup()?.append ? 'Import note' : 'Replace workspace')}
+            submitDisabled={reading() || !backup()}
+            destructive={!backup()?.append}
+            onClose={close}
+            onSubmit={importBackup}
+          >
+            <button type="button" class="btn btn-ghost btn-sm" onClick={() => exportWorkspace()}>
+              <Icon name="download" size={16} /> {t('Export current workspace')}
+            </button>
+            <label class="flex flex-col gap-2 text-sm">
+              {t(mode === 'markdown' ? 'Import Markdown' : 'Import JSON')}
+              <input
+                type="file"
+                class="file-input w-full"
+                accept={
+                  mode === 'markdown' ? '.md,.markdown,text/markdown' : '.json,application/json'
+                }
+                onChange={(event) => void selectFile(event.currentTarget.files?.[0])}
+              />
+            </label>
+            <Show when={reading()}>
+              <p role="status">{t('Reading backup…')}</p>
+            </Show>
+            <Show when={backup()}>
+              {(file) => (
+                <div class="space-y-1 text-sm">
+                  <p class="break-all">
+                    {file().name} · {countLabel(Object.keys(file().doc.notes).length, 'note')} ·{' '}
+                    {countLabel(Object.keys(file().doc.folders).length, 'folder')}
+                  </p>
+                  <p>
+                    {t(
+                      file().append
+                        ? 'This will add one note to the workspace root.'
+                        : 'This will replace all current notes and folders.',
+                    )}
+                  </p>
+                </div>
+              )}
+            </Show>
+            <Show when={t(error())}>
+              <p role="alert" class="text-sm text-error">
+                {t(error())}
+              </p>
+            </Show>
+          </WorkspaceDialog>
+        )}
       </Show>
       <div role="status" class="toast toast-end z-40">
         <Show when={notice()}>

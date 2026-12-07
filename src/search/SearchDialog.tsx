@@ -84,7 +84,7 @@ export function SearchDialog(props: { onClose: () => void }) {
   });
 
   const rowClass =
-    'flex min-h-11 items-start gap-3 rounded-box px-3 py-2 hover:bg-base-200 focus-visible:bg-base-200';
+    'flex min-h-11 items-start gap-3 rounded-2xl px-3 py-2 hover:bg-base-200 focus-visible:bg-base-200';
 
   return (
     <dialog
@@ -99,17 +99,20 @@ export function SearchDialog(props: { onClose: () => void }) {
         if (event.target === dialog) dialog.close();
       }}
     >
-      <div class="modal-box flex max-h-[85dvh] w-[calc(100%-1rem)] max-w-xl flex-col gap-3 p-4 sm:p-5">
+      <div class="modal-box flex max-h-[85dvh] w-[calc(100%-1rem)] max-w-2xl flex-col gap-2 rounded-[1.65rem] bg-base-100 p-2 shadow-2xl sm:p-3">
         <h2 id={titleId} class="sr-only">
           {t('Search')}
         </h2>
-        <div class="flex shrink-0 items-center gap-2">
+        <div class="flex shrink-0 items-center gap-1 rounded-full bg-base-200 px-2 focus-within:ring-2 focus-within:ring-primary/50 sm:px-3">
+          <span class="grid size-10 shrink-0 place-items-center text-base-content/75">
+            <Icon name="search" size={20} />
+          </span>
           <input
             ref={(element) => {
               input = element;
             }}
             type="search"
-            class="input w-full min-w-0"
+            class="notick-search-field min-h-12 w-full min-w-0 border-0 bg-transparent text-base text-base-content outline-none placeholder:text-base-content/75"
             aria-label={t('Search notes and folders')}
             placeholder={t('Search notes and folders')}
             onInput={(event) => {
@@ -119,14 +122,14 @@ export function SearchDialog(props: { onClose: () => void }) {
           />
           <button
             type="button"
-            class="btn btn-ghost btn-square notick-touch-square"
+            class="btn btn-ghost btn-square notick-touch-square rounded-full"
             aria-label={t('Close search')}
             onClick={() => dialog.close()}
           >
             <Icon name="close" size={18} />
           </button>
         </div>
-        <div class="min-h-0 overflow-y-auto overscroll-contain">
+        <div class="min-h-0 overflow-y-auto overscroll-contain px-1 pb-1">
           <Show
             when={results().length}
             fallback={
