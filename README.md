@@ -52,10 +52,21 @@ A folder is imported only through its `index.ts`; internal files are private.
 The exported JSON shape is `{ version, notes, folders }`. The `version` field is a
 schema version for future migrations. Types are in `src/types/index.ts`.
 
-## Backups
+## Workspace
 
-Open **Workspace backup** in the sidebar to download a JSON file with all notes
-and folders. Importing a backup replaces the current workspace after confirmation.
+Folders can be nested up to ten levels, with a top-level folder counting as
+level one. Use the item menu to copy a note or folder URL. In a note, choose
+**Link** from the slash menu or use **Insert link** in a block’s actions.
+These links open existing items on the same origin and browser profile.
+
+Use **Search** in the header or press Ctrl+K (Cmd+K on macOS) to search titles,
+block text, and folder names. Results highlight matching words.
+
+## Settings and backups
+
+Use **Settings** to choose English or Russian and the light or dark theme.
+Preferences are saved in the current browser. Export the entire workspace as
+JSON or import a backup to replace the current workspace after confirmation.
 The app supports backups using schema version 1.
 
 Existing browser data is copied from `localStorage` into IndexedDB on first load.

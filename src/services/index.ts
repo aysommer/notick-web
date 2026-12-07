@@ -2,7 +2,13 @@ export { createMemoryAdapter, STORAGE_KEY, type StorageAdapter, type SaveResult 
 export { normalizeDocument, createEmptyDocument } from './document';
 export { createSeedDocument } from './seed';
 export { createId } from './ids';
-export { canMoveFolder, folderTrail } from './folders';
-export { createNoteSearch } from './search';
+export {
+  canCreateFolder,
+  canMoveFolder,
+  folderHeight,
+  folderTrail,
+  MAX_FOLDER_LEVELS,
+} from './folders';
+export { createNoteSearch, highlightMatches, searchExcerpt, searchTerms } from './search';
 export { parseBackup, downloadBackup } from './backup';
 export { createIndexedDbAdapter } from './indexedDb';

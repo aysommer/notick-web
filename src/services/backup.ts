@@ -1,3 +1,5 @@
+import { t } from '@/i18n';
+import { MAX_FOLDER_LEVELS } from './folders';
 import { DOCUMENT_VERSION, type Block, type NotickDocument } from '@/types';
 import { normalizeDocument } from './document';
 
@@ -43,7 +45,11 @@ export function parseBackup(text: string): NotickDocument {
     'version' in raw &&
     raw.version !== DOCUMENT_VERSION
   ) {
-    throw new Error(`Unsupported backup version. This app imports version ${DOCUMENT_VERSION}.`);
+    throw new Error(
+      t('Unsupported backup version. This app imports version {version}.', {
+        version: DOCUMENT_VERSION,
+      }),
+    );
   }
 
   const doc = normalizeDocument(raw);
@@ -57,6 +63,28 @@ export function parseBackup(text: string): NotickDocument {
     Object.values(doc.notes).some(({ folderId }) => !knownFolder(folderId))
   ) {
     throw new Error('The backup contains missing or circular folder references.');
+  }
+
+  const depths = new Map<string, number>();
+  for (const folder of folders) {
+    const path: string[] = [];
+    let id: string | null = folder.id;
+    while (id !== null && !depths.has(id)) {
+      path.push(id);
+      if (path.length > MAX_FOLDER_LEVELS) {
+        throw new Error(
+          t('Folders can be nested up to {count} levels.', { count: MAX_FOLDER_LEVELS }),
+        );
+      }
+      id = doc.folders[id].parentId;
+    }
+    let depth = id === null ? 0 : depths.get(id)!;
+    for (const entry of path.reverse()) depths.set(entry, ++depth);
+    if (depth > MAX_FOLDER_LEVELS) {
+      throw new Error(
+        t('Folders can be nested up to {count} levels.', { count: MAX_FOLDER_LEVELS }),
+      );
+    }
   }
 
   if (Object.values(doc.notes).some(({ blocks }) => !validBlockTree(blocks))) {

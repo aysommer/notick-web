@@ -1,25 +1,15 @@
-import {
-  createEffect,
-  createMemo,
-  createSignal,
-  For,
-  on,
-  onCleanup,
-  onMount,
-  Show,
-  type JSX,
-} from 'solid-js';
+import { createMemo, createSignal, For, onCleanup, onMount, Show, type JSX } from 'solid-js';
 import { createVirtualizer, defaultRangeExtractor } from '@tanstack/solid-virtual';
+import { t } from '@/i18n';
 import type { SidebarRow } from './sidebarRows';
 
-const ROW_HEIGHT = 32;
+const ROW_HEIGHT = 44;
 const VIRTUALIZE_AT = 100;
 const rowKey = (row: SidebarRow) => row.kind + ':' + row.item.id;
 
 export function SidebarList(props: {
   rows: SidebarRow[];
   emptyMessage: string;
-  filter: string;
   children: (row: SidebarRow) => JSX.Element;
 }) {
   let navigation!: HTMLElement;
@@ -55,16 +45,6 @@ export function SidebarList(props: {
     const frame = requestAnimationFrame(() => setViewport(navigation));
     onCleanup(() => cancelAnimationFrame(frame));
   });
-
-  createEffect(
-    on(
-      () => props.filter,
-      () => {
-        navigation.scrollTop = 0;
-      },
-      { defer: true },
-    ),
-  );
 
   function onKeyDown(event: KeyboardEvent) {
     if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
@@ -122,7 +102,7 @@ export function SidebarList(props: {
         navigation = element;
       }}
       class="mt-3 min-h-0 flex-1 overflow-y-auto px-2"
-      aria-label="Workspace"
+      aria-label={t('Workspace')}
       onKeyDown={onKeyDown}
     >
       <Show

@@ -12,10 +12,16 @@ npm run lint
 npm run format:check
 ```
 
-Use `npm run preview` to check the production build. For changes to persistence,
-verify that a note survives an immediate reload, stale edits in a second tab
-produce a warning, and a JSON export restores the same notes and folders. Use
-a separate browser profile or origin for test data.
+The browser suite checks the production build.
+
+```sh
+npx playwright install chromium
+npm run test:e2e
+```
+
+Playwright starts its own local preview and uses isolated browser contexts. Set
+`PLAYWRIGHT_CHROMIUM_EXECUTABLE` to use an existing compatible Chromium binary.
+GitHub Actions runs lint, formatting, the build, and the browser suite.
 
 Keep documentation, comments, and commit messages in English. Use feature
 barrel files for imports from other features. Give each commit one purpose and

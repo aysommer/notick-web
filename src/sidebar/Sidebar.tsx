@@ -1,35 +1,26 @@
-import { createEffect, createMemo, createSignal, on, onCleanup, onMount, Show } from 'solid-js';
+import { createEffect, createMemo, createSignal, on, Show } from 'solid-js';
 import { Link, useParams } from '@tanstack/solid-router';
 import { Icon } from '@/controls/icon';
-import { SearchInput } from '@/controls/search-input';
-import { createNoteSearch, folderTrail } from '@/services';
+import { t } from '@/i18n';
+import { folderTrail } from '@/services';
 import { useNotesStore, useUiStore } from '@/store';
-import { NewFolderButton, NewNoteButton, WorkspaceBackup } from '@/workspace';
+import { NewFolderButton, NewNoteButton } from '@/workspace';
 import { SidebarList } from './SidebarList';
-import { sidebarTree, type SidebarNote, type SidebarRow } from './sidebarRows';
+import { sidebarTree, type SidebarNote } from './sidebarRows';
 
 const rowClass =
-  'flex h-8 min-w-0 flex-1 items-center gap-2 rounded px-2 text-left text-sm hover:bg-base-300/50 aria-[current=page]:bg-base-300';
+  'flex h-full min-w-0 flex-1 items-center gap-2 rounded px-2 text-left text-sm hover:bg-base-300/50 aria-[current=page]:bg-base-300';
 
 export function Sidebar() {
   const params = useParams({ strict: false });
   const sidebarOpen = useUiStore((state) => state.sidebarOpen);
-  const toggleSidebar = useUiStore((state) => state.toggleSidebar);
-  const searchQuery = useUiStore((state) => state.searchQuery);
-  const setSearchQuery = useUiStore((state) => state.setSearchQuery);
+  const setSidebarOpen = useUiStore((state) => state.setSidebarOpen);
   const notes = useNotesStore((state) => state.notes);
   const folders = useNotesStore((state) => state.folders);
   const [expanded, setExpanded] = createSignal(new Set<string>());
-  const [indexRevision, setIndexRevision] = createSignal(0);
-  const search = createNoteSearch(useNotesStore.getState().notes);
-  let searchContainer: HTMLDivElement | undefined;
-
-  const unsubscribe = useNotesStore.subscribe((next, previous) => {
-    if (next.notes !== previous.notes && search.update(previous.notes, next.notes)) {
-      setIndexRevision((revision) => revision + 1);
-    }
-  });
-  onCleanup(unsubscribe);
+  const closeOnMobile = () => {
+    if (window.matchMedia('(max-width: 639px)').matches) setSidebarOpen(false);
+  };
 
   const activeFolder = createMemo(() => {
     const { folderId, noteId } = params();
@@ -75,33 +66,7 @@ export function Sidebar() {
         }),
     },
   );
-  const sidebarNoteById = createMemo(() => new Map(sidebarNotes().map((note) => [note.id, note])));
-  const query = () => searchQuery().trim();
-  const searchIds = createMemo(
-    () => {
-      indexRevision();
-      return query() ? search.search(query()) : [];
-    },
-    [],
-    {
-      equals: (previous, next) =>
-        previous.length === next.length && previous.every((id, index) => id === next[index]),
-    },
-  );
-  const rows = createMemo<SidebarRow[]>(() => {
-    if (!query()) return sidebarTree(folders(), sidebarNotes(), expanded());
-    const prefix = query().toLocaleLowerCase();
-    const records = sidebarNoteById();
-    return [
-      ...Object.values(folders())
-        .filter(({ name }) => name.toLocaleLowerCase().startsWith(prefix))
-        .map((item) => ({ kind: 'folder' as const, item, depth: 0, hasChildren: false })),
-      ...searchIds().flatMap((id) => {
-        const item = records.get(id);
-        return item ? [{ kind: 'note' as const, item, depth: 0 }] : [];
-      }),
-    ];
-  });
+  const rows = createMemo(() => sidebarTree(folders(), sidebarNotes(), expanded()));
 
   function toggleFolder(id: string) {
     setExpanded((current) => {
@@ -112,87 +77,35 @@ export function Sidebar() {
     });
   }
 
-  function shortcut(event: KeyboardEvent) {
-    if (
-      event.isComposing ||
-      !(event.ctrlKey || event.metaKey) ||
-      event.altKey ||
-      event.key.toLowerCase() !== 'k'
-    )
-      return;
-    event.preventDefault();
-    if (!sidebarOpen()) toggleSidebar();
-    queueMicrotask(() => searchContainer?.querySelector('input')?.focus());
-  }
-
-  onMount(() => window.addEventListener('keydown', shortcut));
-  onCleanup(() => window.removeEventListener('keydown', shortcut));
-
   return (
-    <Show
-      when={sidebarOpen()}
-      fallback={
-        <div class="flex h-full w-10 shrink-0 flex-col items-center border-r border-base-300/60 bg-base-200/50 pt-3">
-          <button
-            type="button"
-            class="btn btn-ghost btn-xs btn-square"
-            aria-label="Expand sidebar"
-            onClick={toggleSidebar}
-          >
-            <Icon name="panel-left" size={14} />
-          </button>
+    <Show when={sidebarOpen()}>
+      <button
+        type="button"
+        class="absolute inset-0 z-10 bg-black/45 sm:hidden"
+        aria-label={t('Close notes list')}
+        tabIndex={-1}
+        onClick={() => {
+          setSidebarOpen(false);
+          document.querySelector<HTMLElement>('[data-sidebar-toggle]')?.focus();
+        }}
+      />
+      <aside
+        id="workspace-sidebar"
+        class="absolute inset-y-0 left-0 z-20 flex h-full w-72 max-w-[85vw] shrink-0 flex-col border-r border-base-300/60 bg-base-200 shadow-lg sm:static sm:w-60 sm:bg-base-200/50 sm:shadow-none"
+      >
+        <div class="flex items-center justify-between px-3 pt-2">
+          <span class="text-sm font-medium">{t('Workspace')}</span>
+          <NewNoteButton folderId={activeFolder()} iconOnly onCreated={closeOnMobile} />
         </div>
-      }
-    >
-      <div aria-hidden="true" class="w-10 shrink-0 sm:hidden" />
-      <aside class="absolute inset-y-0 left-0 z-20 flex h-full w-60 max-w-[75vw] shrink-0 flex-col border-r border-base-300/60 bg-base-200 shadow-lg sm:static sm:bg-base-200/50 sm:shadow-none">
-        <div class="flex items-center justify-between px-3 pt-3">
-          <button
-            type="button"
-            class="btn btn-ghost btn-xs btn-square"
-            aria-label="Collapse sidebar"
-            onClick={toggleSidebar}
-          >
-            <Icon name="panel-left" size={14} />
-          </button>
-          <NewNoteButton folderId={activeFolder()} iconOnly />
-        </div>
-        <div
-          class="px-3 pt-3"
-          ref={(element) => {
-            searchContainer = element;
-          }}
-        >
-          <SearchInput
-            aria-label="Search notes and folders"
-            placeholder="Search"
-            hint="Ctrl+K"
-            value={searchQuery()}
-            onInput={(event) => setSearchQuery(event.currentTarget.value)}
-            onKeyDown={(event) => {
-              if (event.key === 'Escape' && searchQuery()) setSearchQuery('');
-              if (event.key === 'ArrowDown') {
-                event.preventDefault();
-                searchContainer?.parentElement
-                  ?.querySelector<HTMLElement>('[data-row-link]')
-                  ?.focus();
-              }
-            }}
-          />
-        </div>
-        <SidebarList
-          rows={rows()}
-          filter={query()}
-          emptyMessage={query() ? 'No matching notes or folders.' : 'No notes or folders yet.'}
-        >
+        <SidebarList rows={rows()} emptyMessage={t('No notes or folders yet.')}>
           {(row) =>
             row.kind === 'folder' ? (
               <>
                 <Show when={row.hasChildren}>
                   <button
                     type="button"
-                    class="btn btn-ghost btn-xs btn-square"
-                    aria-label={`Toggle ${row.item.name}`}
+                    class="btn btn-ghost btn-xs btn-square notick-touch-square"
+                    aria-label={t('Toggle {name}', { name: row.item.name })}
                     aria-expanded={expanded().has(row.item.id)}
                     onClick={() => toggleFolder(row.item.id)}
                   >
@@ -203,6 +116,7 @@ export function Sidebar() {
                   to="/folder/$folderId"
                   params={{ folderId: row.item.id }}
                   class={rowClass}
+                  onClick={closeOnMobile}
                   data-row-link
                 >
                   <Icon name="folder" class="shrink-0" size={14} />
@@ -219,14 +133,13 @@ export function Sidebar() {
                 <span class="shrink-0" aria-hidden="true">
                   {row.item.icon ?? '📄'}
                 </span>
-                <span class="truncate">{row.item.title || 'Untitled'}</span>
+                <span class="truncate">{row.item.title || t('Untitled')}</span>
               </Link>
             )
           }
         </SidebarList>
         <div class="flex items-center justify-between gap-1 border-t border-base-300/60 px-3 py-2">
-          <NewFolderButton parentId={null} />
-          <WorkspaceBackup />
+          <NewFolderButton parentId={null} onCreated={closeOnMobile} />
         </div>
       </aside>
     </Show>

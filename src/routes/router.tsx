@@ -1,4 +1,4 @@
-import { lazy, Show, Suspense, type JSX } from 'solid-js';
+import { createSignal, lazy, onCleanup, onMount, Show, Suspense, type JSX } from 'solid-js';
 import {
   createRootRoute,
   createRoute,
@@ -8,47 +8,67 @@ import {
   type ErrorComponentProps,
 } from '@tanstack/solid-router';
 
+import { AppHeader } from '@/app';
+import { t } from '@/i18n';
 import { Sidebar } from '@/sidebar';
 import { downloadBackup } from '@/services';
-import { clearRecovery, flushStorage, useNotesStore } from '@/store';
+import { clearRecovery, flushStorage, useNotesStore, useUiStore } from '@/store';
 
 function AppShell() {
   const saveError = useNotesStore((s) => s.saveError);
   const recovery = useNotesStore((s) => s.recoveryDocument);
 
+  const sidebarOpen = useUiStore((state) => state.sidebarOpen);
+  const [compact, setCompact] = createSignal(window.matchMedia('(max-width: 639px)').matches);
+
+  onMount(() => {
+    const media = window.matchMedia('(max-width: 639px)');
+    const update = (event: MediaQueryListEvent) => setCompact(event.matches);
+    media.addEventListener('change', update);
+    onCleanup(() => media.removeEventListener('change', update));
+  });
+
   return (
-    <div class="flex h-screen w-full overflow-hidden bg-base-100 text-base-content">
-      <Sidebar />
-      <main class="relative flex h-full min-w-0 flex-1 flex-col bg-base-100">
-        <Show when={saveError()}>
-          {(message) => (
-            <div class="alert alert-warning shrink-0">
-              <p role="alert">{message()}</p>
-              <button type="button" class="btn btn-sm" onClick={() => void flushStorage()}>
-                Retry save
-              </button>
-            </div>
-          )}
-        </Show>
-        <Show when={recovery()}>
-          {(doc) => (
-            <div class="alert alert-warning shrink-0">
-              <p role="alert">This tab has unsaved edits from an older workspace revision.</p>
-              <button
-                type="button"
-                class="btn btn-sm"
-                onClick={() => {
-                  downloadBackup(doc());
-                  clearRecovery();
-                }}
-              >
-                Download recovery JSON
-              </button>
-            </div>
-          )}
-        </Show>
-        <Outlet />
-      </main>
+    <div class="flex h-dvh w-full flex-col overflow-hidden bg-base-100 text-base-content">
+      <AppHeader />
+      <div class="relative flex min-h-0 flex-1 overflow-hidden">
+        <Sidebar />
+        <main
+          class="relative flex h-full min-w-0 flex-1 flex-col bg-base-100"
+          inert={compact() && sidebarOpen()}
+        >
+          <Show when={saveError()}>
+            {(message) => (
+              <div class="alert alert-warning shrink-0">
+                <p role="alert">{t(message())}</p>
+                <button type="button" class="btn btn-sm" onClick={() => void flushStorage()}>
+                  {t('Retry save')}
+                </button>
+              </div>
+            )}
+          </Show>
+          <Show when={recovery()}>
+            {(doc) => (
+              <div class="alert alert-warning shrink-0">
+                <p role="alert">
+                  {t('This tab has unsaved edits from an older workspace revision.')}
+                </p>
+                <button
+                  type="button"
+                  class="btn btn-sm"
+                  onClick={() => {
+                    downloadBackup(doc());
+                    clearRecovery();
+                  }}
+                >
+                  {t('Download recovery JSON')}
+                </button>
+              </div>
+            )}
+          </Show>
+          <Outlet />
+        </main>
+      </div>
     </div>
   );
 }
@@ -73,6 +93,7 @@ function withSuspense(component: () => JSX.Element) {
 const Home = lazy(() => import('@/views/home'));
 const FolderView = lazy(() => import('@/views/folder'));
 const NoteView = lazy(() => import('@/editor'));
+const Settings = lazy(() => import('@/views/settings'));
 
 const rootRoute = createRootRoute({ component: AppShell });
 
@@ -94,17 +115,23 @@ const folderRoute = createRoute({
   component: () => withSuspense(FolderView),
 });
 
-const routeTree = rootRoute.addChildren([indexRoute, noteRoute, folderRoute]);
+const settingsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/settings',
+  component: () => withSuspense(Settings),
+});
+
+const routeTree = rootRoute.addChildren([indexRoute, noteRoute, folderRoute, settingsRoute]);
 
 function RouteError(props: ErrorComponentProps) {
   return (
     <section class="space-y-3 p-6">
-      <p role="alert">Could not open this page.</p>
+      <p role="alert">{t('Could not open this page.')}</p>
       <button type="button" class="btn btn-sm" onClick={() => props.reset()}>
-        Try again
+        {t('Try again')}
       </button>
       <a href="/" class="btn btn-ghost btn-sm">
-        Workspace home
+        {t('Workspace home')}
       </a>
     </section>
   );
@@ -113,9 +140,9 @@ function RouteError(props: ErrorComponentProps) {
 function RouteNotFound() {
   return (
     <section class="space-y-3 p-6">
-      <p>Page not found.</p>
+      <p>{t('Page not found.')}</p>
       <Link to="/" class="btn btn-ghost btn-sm">
-        Workspace home
+        {t('Workspace home')}
       </Link>
     </section>
   );

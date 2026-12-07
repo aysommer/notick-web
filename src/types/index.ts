@@ -15,9 +15,15 @@ export const BLOCK_TYPES = [
   'toggleList',
   'callout',
   'divider',
+  'link',
 ] as const;
 
 export type BlockType = (typeof BLOCK_TYPES)[number];
+
+export interface WorkspaceTarget {
+  kind: 'note' | 'folder';
+  id: string;
+}
 
 export interface Block {
   id: string;
@@ -27,6 +33,7 @@ export interface Block {
   checked?: boolean;
   /** nested block ids (toggle lists, indentation) */
   children?: string[];
+  target?: WorkspaceTarget;
 }
 
 export interface Note {

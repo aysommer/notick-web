@@ -1,4 +1,5 @@
 import { createSignal, createUniqueId, onMount, type JSX } from 'solid-js';
+import { t } from '@/i18n';
 
 export function WorkspaceDialog(props: {
   title: string;
@@ -28,7 +29,7 @@ export function WorkspaceDialog(props: {
       }}
     >
       <form
-        class="modal-box space-y-4"
+        class="modal-box space-y-4 max-sm:px-4"
         aria-busy={busy()}
         onSubmit={async (event) => {
           event.preventDefault();
@@ -57,7 +58,7 @@ export function WorkspaceDialog(props: {
             disabled={busy()}
             onClick={() => dialog.close()}
           >
-            Cancel
+            {t('Cancel')}
           </button>
           <button
             type="submit"

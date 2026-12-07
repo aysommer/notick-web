@@ -10,6 +10,9 @@ export interface IconProps {
  */
 const PATHS: Record<string, string> = {
   'panel-left': 'M3 3h18v18H3V3m6 0v18', // simplified sidebar toggle
+  link: 'M10 13a4 4 0 0 0 6 0l4-4a4 4 0 0 0-6-6l-2 2m2 6a4 4 0 0 0-6 0l-4 4a4 4 0 0 0 6 6l2-2',
+  settings: 'M4 7h16M4 17h16M8 4v6m8 4v6',
+  close: 'M6 6l12 12M18 6 6 18',
   search: 'M21 21l-4.35-4.35M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16z',
   grip: 'M9 5h.01M15 5h.01M9 12h.01M15 12h.01M9 19h.01M15 19h.01',
   download: 'M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5',

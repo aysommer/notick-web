@@ -1,9 +1,11 @@
 import { createEffect, createMemo, createSignal, For, Show } from 'solid-js';
 import { blockCommands } from '@/blocks';
 import { Icon } from '@/controls/icon';
+import { t } from '@/i18n';
+import { WorkspaceLinkPicker } from '@/workspace';
 import { createId } from '@/services';
 import { useNotesStore } from '@/store';
-import type { Block, BlockType } from '@/types';
+import type { Block, BlockType, WorkspaceTarget } from '@/types';
 import { BlockInput } from './BlockInput';
 import {
   changeBlock,
@@ -14,6 +16,7 @@ import {
   moveUnder,
   reorderBlock,
 } from './blockTree';
+import { textareaSize } from './textareaSize';
 
 interface Bookmark {
   id: string;
@@ -62,6 +65,8 @@ export function BlockEditor(props: { noteId: string }) {
   const [active, setActive] = createSignal<string | null>(null);
   const [slashDismissed, setSlashDismissed] = createSignal(false);
   const [option, setOption] = createSignal(0);
+  const [linkRequest, setLinkRequest] = createSignal<{ before: Bookmark; replace: boolean }>();
+  const [blockActions, setBlockActions] = createSignal<string>();
   const [dragged, setDragged] = createSignal<string>();
   const [dropTarget, setDropTarget] = createSignal<{ id: string; after: boolean }>();
   const history: Snapshot[] = [];
@@ -75,7 +80,9 @@ export function BlockEditor(props: { noteId: string }) {
     const block = id === null ? undefined : byId().get(id);
     if (!block || slashDismissed() || !/^\/[^\n]*$/.test(block.text)) return [];
     const query = block.text.slice(1).trim().toLowerCase();
-    return blockCommands.filter(({ label }) => label.toLowerCase().includes(query));
+    return blockCommands.filter(
+      ({ label }) => label.toLowerCase().includes(query) || t(label).toLowerCase().includes(query),
+    );
   });
 
   function expand(id: string) {
@@ -135,6 +142,11 @@ export function BlockEditor(props: { noteId: string }) {
   }
 
   function chooseCommand(id: string, type: BlockType, before: Bookmark) {
+    if (type === 'link') {
+      setSlashDismissed(true);
+      setLinkRequest({ before, replace: true });
+      return;
+    }
     const row = rowById().get(id);
     if (!row) return;
     const next = changeBlock(blocks(), id, {
@@ -148,6 +160,30 @@ export function BlockEditor(props: { noteId: string }) {
     } else {
       commit(next, before, { id, start: 0, end: 0 });
     }
+  }
+
+  function insertReference(
+    before: Bookmark,
+    target: WorkspaceTarget,
+    label: string,
+    replace: boolean,
+  ) {
+    const row = rowById().get(before.id);
+    if (!row) return false;
+    if (!replace) {
+      const link = { ...makeBlock('link', label), target };
+      commit(insertAfter(blocks(), row, link), before, { id: link.id, start: 0, end: 0 });
+      return true;
+    }
+    const updated = changeBlock(blocks(), before.id, {
+      type: 'link',
+      text: label,
+      target,
+      checked: undefined,
+    });
+    const next = makeBlock();
+    commit(insertAfter(updated, row, next), before, { id: next.id, start: 0, end: 0 });
+    return true;
   }
 
   function onInput(id: string, element: HTMLTextAreaElement) {
@@ -222,7 +258,10 @@ export function BlockEditor(props: { noteId: string }) {
         },
       );
     } else if (event.key === 'Backspace' && !event.shiftKey && atStart) {
-      if (previous && previous.type !== 'divider') {
+      if (block.type === 'link') {
+        event.preventDefault();
+        commit(changeBlock(blocks(), id, { type: 'paragraph', target: undefined }), before, before);
+      } else if (previous && previous.type !== 'divider' && previous.type !== 'link') {
         event.preventDefault();
         commit(mergeBlocks(blocks(), previous, block, row), before, {
           id: previous.id,
@@ -232,11 +271,15 @@ export function BlockEditor(props: { noteId: string }) {
       } else if (block.type === 'divider') {
         event.preventDefault();
         commit(changeBlock(blocks(), id, { type: 'paragraph' }), before, before);
-      } else if (previous?.type === 'divider' && sibling) {
+      } else if ((previous?.type === 'divider' || previous?.type === 'link') && sibling) {
         event.preventDefault();
         const merged = mergeBlocks(blocks(), previous, block, row);
         commit(
-          changeBlock(merged, previous.id, { type: block.type, checked: block.checked }),
+          changeBlock(merged, previous.id, {
+            type: block.type,
+            checked: block.checked,
+            target: undefined,
+          }),
           before,
           {
             id: previous.id,
@@ -302,19 +345,45 @@ export function BlockEditor(props: { noteId: string }) {
     setDropTarget(undefined);
   }
 
-  function moveWithKeyboard(id: string, event: KeyboardEvent) {
-    if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+  function siblingOf(id: string, after: boolean) {
     const source = rowById().get(id);
     if (!source) return;
     const siblings = rows().filter(({ parentId }) => parentId === source.parentId);
-    const after = event.key === 'ArrowDown';
-    const target = siblings[siblings.findIndex((row) => row.id === id) + (after ? 1 : -1)];
-    event.preventDefault();
+    return siblings[siblings.findIndex((row) => row.id === id) + (after ? 1 : -1)];
+  }
+
+  function runBlockAction(id: string, action: 'up' | 'down' | 'indent' | 'outdent' | 'link') {
+    const source = rowById().get(id);
+    if (!source) return;
+    const before = { id, start: 0, end: 0 };
+    setBlockActions(undefined);
+    if (action === 'link') {
+      setLinkRequest({ before, replace: false });
+      return;
+    }
+    if (action === 'outdent') {
+      const parent = source.parentId === null ? undefined : rowById().get(source.parentId);
+      if (parent) commit(moveOut(blocks(), source, parent), before, before);
+      return;
+    }
+    const target = siblingOf(id, action === 'down');
     if (!target) return;
-    const next = reorderBlock(blocks(), source, target, after);
-    if (next === blocks()) return;
+    if (action === 'indent') {
+      const parent = byId().get(target.id);
+      if (!parent || parent.type === 'divider') return;
+      expand(parent.id);
+      commit(moveUnder(blocks(), source, parent), before, before);
+      return;
+    }
+    const next = reorderBlock(blocks(), source, target, action === 'down');
+    if (next !== blocks()) commit(next, before);
+  }
+
+  function moveWithKeyboard(id: string, event: KeyboardEvent) {
+    if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+    event.preventDefault();
+    runBlockAction(id, event.key === 'ArrowDown' ? 'down' : 'up');
     const handle = event.currentTarget;
-    commit(next, { id, start: 0, end: 0 });
     if (handle instanceof HTMLElement) queueMicrotask(() => handle.focus());
   }
 
@@ -327,15 +396,17 @@ export function BlockEditor(props: { noteId: string }) {
     >
       <textarea
         ref={(element) => {
+          const fit = textareaSize(element);
           createEffect(() => {
             const title = note()?.title ?? '';
             if (element.value !== title) element.value = title;
+            fit();
           });
         }}
         rows={1}
-        aria-label="Note title"
-        placeholder="Untitled"
-        class="notick-block-input mb-5 w-full rounded bg-transparent text-3xl font-semibold outline-none sm:text-4xl"
+        aria-label={t('Note title')}
+        placeholder={t('Untitled')}
+        class="notick-block-input notick-note-title mb-5 w-full rounded bg-transparent text-3xl font-semibold outline-none sm:text-4xl"
         onKeyDown={(event) => {
           if (event.key === 'Enter' && !event.isComposing) event.preventDefault();
         }}
@@ -383,13 +454,16 @@ export function BlockEditor(props: { noteId: string }) {
                 <button
                   type="button"
                   draggable={true}
-                  class="btn btn-ghost btn-xs btn-square cursor-grab opacity-0 focus-visible:opacity-100 group-hover:opacity-100"
-                  aria-label="Reorder block"
-                  title="Drag or use the up and down arrow keys"
+                  class="btn btn-ghost btn-xs btn-square notick-touch-square notick-block-handle cursor-grab opacity-0 focus-visible:opacity-100 group-hover:opacity-100"
+                  aria-label={t('Block actions')}
+                  aria-expanded={blockActions() === id}
+                  onClick={() => setBlockActions((current) => (current === id ? undefined : id))}
+                  title={t('Drag or use the up and down arrow keys')}
                   onDragStart={(event) => {
                     if (!event.dataTransfer) return;
                     event.dataTransfer.effectAllowed = 'move';
                     event.dataTransfer.setData('application/x-notick-block', id);
+                    setBlockActions(undefined);
                     setDragged(id);
                   }}
                   onDragEnd={() => {
@@ -405,6 +479,7 @@ export function BlockEditor(props: { noteId: string }) {
                   number={row().number}
                   expanded={!collapsed().has(id)}
                   onFocus={() => {
+                    setBlockActions(undefined);
                     setActive(id);
                     setSlashDismissed(false);
                     setOption(0);
@@ -428,11 +503,71 @@ export function BlockEditor(props: { noteId: string }) {
                   }}
                 />
               </div>
+              <Show when={blockActions() === id}>
+                <div
+                  class="absolute left-0 z-20 mt-1 flex w-52 max-w-full flex-col rounded-box border border-base-300 bg-base-100 p-1 shadow-lg"
+                  aria-label={t('Block actions')}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Escape') {
+                      event.stopPropagation();
+                      const handle =
+                        event.currentTarget.parentElement?.querySelector<HTMLElement>(
+                          '.notick-block-handle',
+                        );
+                      setBlockActions(undefined);
+                      handle?.focus();
+                    }
+                  }}
+                >
+                  <button
+                    type="button"
+                    class="btn btn-ghost btn-sm justify-start"
+                    disabled={!siblingOf(id, false)}
+                    onClick={() => runBlockAction(id, 'up')}
+                  >
+                    {t('Move up')}
+                  </button>
+                  <button
+                    type="button"
+                    class="btn btn-ghost btn-sm justify-start"
+                    disabled={!siblingOf(id, true)}
+                    onClick={() => runBlockAction(id, 'down')}
+                  >
+                    {t('Move down')}
+                  </button>
+                  <button
+                    type="button"
+                    class="btn btn-ghost btn-sm justify-start"
+                    disabled={
+                      !siblingOf(id, false) ||
+                      byId().get(siblingOf(id, false)!.id)?.type === 'divider'
+                    }
+                    onClick={() => runBlockAction(id, 'indent')}
+                  >
+                    {t('Indent')}
+                  </button>
+                  <button
+                    type="button"
+                    class="btn btn-ghost btn-sm justify-start"
+                    disabled={row().parentId === null}
+                    onClick={() => runBlockAction(id, 'outdent')}
+                  >
+                    {t('Outdent')}
+                  </button>
+                  <button
+                    type="button"
+                    class="btn btn-ghost btn-sm justify-start"
+                    onClick={() => runBlockAction(id, 'link')}
+                  >
+                    {t('Insert link')}
+                  </button>
+                </div>
+              </Show>
               <Show when={active() === id && commands().length}>
                 <div
                   role="group"
-                  aria-label="Insert block"
-                  class="absolute z-10 mt-1 ml-7 max-h-56 w-52 overflow-y-auto rounded-box border border-base-300 bg-base-100 p-1 shadow-lg"
+                  aria-label={t('Insert block')}
+                  class="absolute left-0 z-10 mt-1 ml-7 max-h-56 w-52 max-w-[calc(100%-2rem)] overflow-y-auto rounded-box border border-base-300 bg-base-100 p-1 shadow-lg"
                 >
                   <For each={commands()}>
                     {(command, index) => (
@@ -453,7 +588,7 @@ export function BlockEditor(props: { noteId: string }) {
                             chooseCommand(id, command.type, getBookmark(id, element));
                         }}
                       >
-                        {command.label}
+                        {t(command.label)}
                       </button>
                     )}
                   </For>
@@ -463,6 +598,19 @@ export function BlockEditor(props: { noteId: string }) {
           );
         }}
       </For>
+      <Show when={linkRequest()} keyed>
+        {(request) => (
+          <WorkspaceLinkPicker
+            onClose={() => {
+              setLinkRequest(undefined);
+              setSlashDismissed(true);
+            }}
+            onPick={(target, label) =>
+              insertReference(request.before, target, label, request.replace)
+            }
+          />
+        )}
+      </Show>
     </div>
   );
 }

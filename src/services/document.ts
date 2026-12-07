@@ -17,6 +17,15 @@ function isNullableId(value: unknown): boolean {
 
 const blockTypes = new Set<string>(BLOCK_TYPES);
 
+function isLinkTarget(value: unknown): boolean {
+  return (
+    isRecord(value) &&
+    (value.kind === 'note' || value.kind === 'folder') &&
+    typeof value.id === 'string' &&
+    value.id.length > 0
+  );
+}
+
 function isBlock(value: unknown): value is Block {
   return (
     isRecord(value) &&
@@ -24,6 +33,7 @@ function isBlock(value: unknown): value is Block {
     value.id.length > 0 &&
     typeof value.type === 'string' &&
     blockTypes.has(value.type) &&
+    (value.type !== 'link' || isLinkTarget(value.target)) &&
     typeof value.text === 'string' &&
     (value.checked === undefined || typeof value.checked === 'boolean') &&
     (value.children === undefined ||

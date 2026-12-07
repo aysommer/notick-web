@@ -1,7 +1,13 @@
 import { create } from 'solid-zustand';
 import type { Block, Folder, Note, NotickDocument } from '@/types';
 import { DOCUMENT_VERSION } from '@/types';
-import { canMoveFolder, createId, createIndexedDbAdapter, type SaveResult } from '@/services';
+import {
+  canCreateFolder,
+  canMoveFolder,
+  createId,
+  createIndexedDbAdapter,
+  type SaveResult,
+} from '@/services';
 
 /**
  * Notes & folders state (F1). Every mutation queues a debounced write to the
@@ -21,7 +27,7 @@ interface NotesState {
   deleteNote: (id: string) => void;
   moveNote: (id: string, folderId: string | null) => void;
   setNoteIcon: (id: string, icon: string | undefined) => void;
-  createFolder: (name: string, parentId?: string | null) => Folder;
+  createFolder: (name: string, parentId?: string | null) => Folder | undefined;
   renameFolder: (id: string, name: string) => void;
   deleteFolder: (id: string) => void;
   moveFolder: (id: string, parentId: string | null) => boolean;
@@ -143,10 +149,11 @@ export const useNotesStore = create<NotesState>((set, get) => ({
   },
 
   createFolder: (name, parentId = null) => {
+    if (!canCreateFolder(get().folders, parentId)) return;
     const folder: Folder = {
       id: createId(),
       name,
-      parentId: parentId !== null && Object.hasOwn(get().folders, parentId) ? parentId : null,
+      parentId,
       createdAt: Date.now(),
     };
     set((s) => ({ folders: { ...s.folders, [folder.id]: folder } }));

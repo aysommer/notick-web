@@ -1,4 +1,4 @@
-@import 'tailwindcss';
+@import 'tailwindcss' source('..');
 @plugin 'daisyui';
 
 /*
@@ -53,4 +53,61 @@ body {
   field-sizing: content;
   resize: none;
   overflow-wrap: anywhere;
+}
+
+@plugin 'daisyui/theme' {
+  name: 'notick-dark';
+  color-scheme: dark;
+  --color-base-100: oklch(21% 0.008 65);
+  --color-base-200: oklch(25% 0.009 65);
+  --color-base-300: oklch(33% 0.01 65);
+  --color-base-content: oklch(94% 0.007 80);
+  --color-primary: oklch(78% 0.13 77);
+  --color-primary-content: oklch(23% 0.035 70);
+  --color-secondary: oklch(78% 0.1 255);
+  --color-secondary-content: oklch(23% 0.03 255);
+  --color-accent: oklch(76% 0.12 160);
+  --color-accent-content: oklch(23% 0.03 160);
+  --color-neutral: oklch(36% 0.01 65);
+  --color-neutral-content: oklch(96% 0.004 80);
+  --color-info: oklch(78% 0.105 235);
+  --color-info-content: oklch(21% 0.02 235);
+  --color-success: oklch(76% 0.13 150);
+  --color-success-content: oklch(21% 0.02 150);
+  --color-warning: oklch(83% 0.13 80);
+  --color-warning-content: oklch(21% 0.02 80);
+  --color-error: oklch(73% 0.15 22);
+  --color-error-content: oklch(21% 0.02 22);
+  --radius-box: 0.5rem;
+  --radius-field: 0.375rem;
+  --radius-selector: 0.25rem;
+}
+
+@media (max-width: 639px), (pointer: coarse) {
+  #root :where(.btn, .input, .select, .file-input) {
+    min-height: 44px;
+  }
+
+  #root :where(.input, .select, .file-input) {
+    font-size: max(1rem, 1em);
+  }
+
+  #root .notick-touch-square {
+    width: 44px;
+    min-width: 44px;
+  }
+
+  #root .notick-block-handle {
+    opacity: 0.65;
+  }
+
+  #root textarea.notick-note-title {
+    font-size: clamp(1.75rem, 7vw, 2.25rem);
+  }
+}
+
+@supports not (field-sizing: content) {
+  .notick-block-input {
+    overflow-y: hidden;
+  }
 }

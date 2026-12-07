@@ -1,3 +1,4 @@
+import { t } from '@/i18n';
 import { Show } from 'solid-js';
 import { useParams, useNavigate } from '@tanstack/solid-router';
 import { useNotesStore } from '@/store';
@@ -27,7 +28,7 @@ export function EditorShell() {
             label: name,
             onClick: () => navigate({ to: '/folder/$folderId', params: { folderId: id } }),
           })),
-          { label: note()?.title || 'Untitled' },
+          { label: note()?.title || t('Untitled') },
         ]}
         actions={<Show when={note()}>{(item) => <WorkspaceActions item={item()} />}</Show>}
       />
@@ -39,12 +40,12 @@ export function EditorShell() {
           when={note()?.id}
           fallback={
             <div class="flex h-full flex-col items-center justify-center text-center">
-              <p class="text-sm text-base-content/50">Note not found.</p>
+              <p class="text-sm text-base-content/50">{t('Note not found.')}</p>
             </div>
           }
         >
           {(noteId) => (
-            <div class="mx-auto w-full max-w-3xl px-6 py-10" data-editor-root>
+            <div class="mx-auto w-full max-w-3xl px-3 py-5 sm:px-6 sm:py-10" data-editor-root>
               <BlockEditor noteId={noteId} />
             </div>
           )}

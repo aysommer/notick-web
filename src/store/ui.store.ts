@@ -1,19 +1,17 @@
 import { create } from 'solid-zustand';
 
 /**
- * UI-only state: sidebar collapse, search query, active route focus.
+ * UI-only state: sidebar collapse.
  * Never persisted — this is ephemeral state.
  */
 interface UiState {
   sidebarOpen: boolean;
-  searchQuery: string;
   toggleSidebar: () => void;
-  setSearchQuery: (query: string) => void;
+  setSidebarOpen: (open: boolean) => void;
 }
 
 export const useUiStore = create<UiState>((set) => ({
   sidebarOpen: typeof window === 'undefined' || !window.matchMedia('(max-width: 639px)').matches,
-  searchQuery: '',
   toggleSidebar: () => set((s) => ({ sidebarOpen: !s.sidebarOpen })),
-  setSearchQuery: (searchQuery) => set({ searchQuery }),
+  setSidebarOpen: (sidebarOpen) => set({ sidebarOpen }),
 }));

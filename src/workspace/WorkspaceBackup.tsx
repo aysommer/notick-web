@@ -1,8 +1,8 @@
 import { createSignal, onCleanup, Show } from 'solid-js';
-import { useNavigate } from '@tanstack/solid-router';
 import { Icon } from '@/controls/icon';
+import { countLabel, t } from '@/i18n';
 import { downloadBackup, parseBackup } from '@/services';
-import { getWorkspaceDocument, replaceWorkspace, useUiStore } from '@/store';
+import { getWorkspaceDocument, replaceWorkspace } from '@/store';
 import type { NotickDocument } from '@/types';
 import { WorkspaceDialog } from './WorkspaceDialog';
 
@@ -11,13 +11,7 @@ interface BackupFile {
   doc: NotickDocument;
 }
 
-function quantity(count: number, noun: string) {
-  return `${count} ${noun}${count === 1 ? '' : 's'}`;
-}
-
 export function WorkspaceBackup() {
-  const navigate = useNavigate();
-  const clearSearch = useUiStore((state) => state.setSearchQuery);
   const [open, setOpen] = createSignal(false);
   const [backup, setBackup] = createSignal<BackupFile>();
   const [reading, setReading] = createSignal(false);
@@ -70,9 +64,7 @@ export function WorkspaceBackup() {
     try {
       const result = await replaceWorkspace(file.doc);
       if (result === 'saved') {
-        clearSearch('');
         showNotice('Workspace restored from backup.');
-        void navigate({ to: '/', replace: true });
         return true;
       }
       setError(
@@ -86,41 +78,50 @@ export function WorkspaceBackup() {
     return false;
   }
 
+  function exportWorkspace() {
+    try {
+      downloadBackup(getWorkspaceDocument());
+    } catch {
+      setError('Could not download the workspace backup.');
+    }
+  }
+
   return (
     <>
-      <button
-        type="button"
-        class="btn btn-ghost btn-sm btn-square"
-        aria-label="Workspace backup"
-        title="Workspace backup"
-        onClick={() => setOpen(true)}
-      >
-        <Icon name="download" size={16} />
-      </button>
+      <div class="flex flex-wrap gap-2">
+        <button type="button" class="btn btn-outline" onClick={exportWorkspace}>
+          <Icon name="download" size={16} /> {t('Export JSON')}
+        </button>
+        <button
+          type="button"
+          class="btn btn-ghost"
+          onClick={() => {
+            setError('');
+            setOpen(true);
+          }}
+        >
+          {t('Import JSON')}
+        </button>
+      </div>
+      <Show when={!open() && error()}>
+        <p role="alert" class="text-sm text-error">
+          {t(error())}
+        </p>
+      </Show>
       <Show when={open()}>
         <WorkspaceDialog
-          title="Workspace backup"
-          submitLabel="Replace workspace"
+          title={t('Workspace backup')}
+          submitLabel={t('Replace workspace')}
           submitDisabled={reading() || !backup()}
           destructive
           onClose={close}
           onSubmit={importBackup}
         >
-          <button
-            type="button"
-            class="btn btn-ghost btn-sm"
-            onClick={() => {
-              try {
-                downloadBackup(getWorkspaceDocument());
-              } catch {
-                setError('Could not download the workspace backup.');
-              }
-            }}
-          >
-            <Icon name="download" size={16} /> Export JSON
+          <button type="button" class="btn btn-ghost btn-sm" onClick={exportWorkspace}>
+            <Icon name="download" size={16} /> {t('Export current workspace')}
           </button>
           <label class="flex flex-col gap-2 text-sm">
-            Import JSON
+            {t('Import JSON')}
             <input
               type="file"
               class="file-input w-full"
@@ -129,29 +130,29 @@ export function WorkspaceBackup() {
             />
           </label>
           <Show when={reading()}>
-            <p role="status">Reading backup…</p>
+            <p role="status">{t('Reading backup…')}</p>
           </Show>
           <Show when={backup()}>
             {(file) => (
               <div class="space-y-1 text-sm">
                 <p class="break-all">
-                  {file().name} · {quantity(Object.keys(file().doc.notes).length, 'note')} ·{' '}
-                  {quantity(Object.keys(file().doc.folders).length, 'folder')}
+                  {file().name} · {countLabel(Object.keys(file().doc.notes).length, 'note')} ·{' '}
+                  {countLabel(Object.keys(file().doc.folders).length, 'folder')}
                 </p>
-                <p>This will replace all current notes and folders.</p>
+                <p>{t('This will replace all current notes and folders.')}</p>
               </div>
             )}
           </Show>
-          <Show when={error()}>
+          <Show when={t(error())}>
             <p role="alert" class="text-sm text-error">
-              {error()}
+              {t(error())}
             </p>
           </Show>
         </WorkspaceDialog>
       </Show>
       <div role="status" class="toast toast-end z-40">
         <Show when={notice()}>
-          <div class="alert alert-success">{notice()}</div>
+          <div class="alert alert-success">{t(notice())}</div>
         </Show>
       </div>
     </>

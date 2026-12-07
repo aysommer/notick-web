@@ -1,3 +1,4 @@
+import { t } from '@/i18n';
 import { createSignal, onCleanup, onMount, Show } from 'solid-js';
 import { RouterProvider } from '@tanstack/solid-router';
 import { router } from '@/routes/router';
@@ -39,13 +40,14 @@ export function App() {
       when={hydrated()}
       fallback={
         <main class="p-6">
-          <Show when={loadError()} fallback={<p role="status">Loading notes…</p>}>
+          <Show when={loadError()} fallback={<p role="status">{t('Loading notes…')}</p>}>
             <p role="alert">
-              Could not load your notes. Browser storage may be unavailable, or the document may be
-              invalid or from a newer version.
+              {t(
+                'Could not load your notes. Browser storage may be unavailable, or the document may be invalid or from a newer version.',
+              )}
             </p>
             <button type="button" class="btn btn-sm mt-3" onClick={() => window.location.reload()}>
-              Reload
+              {t('Reload')}
             </button>
           </Show>
         </main>

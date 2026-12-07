@@ -1,0 +1,139 @@
+import { expect, test } from '@playwright/test';
+import type { NotickDocument } from '../src/types';
+
+const folderFixture: NotickDocument = {
+  version: 1,
+  notes: {
+    origin: {
+      id: 'origin',
+      folderId: 'branch',
+      title: 'Source note',
+      blocks: [],
+      createdAt: 1,
+      updatedAt: 1,
+    },
+    target: {
+      id: 'target',
+      folderId: 'branch',
+      title: 'Linked note',
+      blocks: [],
+      createdAt: 1,
+      updatedAt: 1,
+    },
+  },
+  folders: {
+    branch: { id: 'branch', name: 'Branch', parentId: null, createdAt: 1 },
+    leaf: { id: 'leaf', name: 'Leaf', parentId: 'branch', createdAt: 1 },
+  },
+};
+
+test('prevents creating level 11 and moving a subtree beyond level 10', async ({ page }) => {
+  const folders = { ...folderFixture.folders };
+  let parentId = null as string | null;
+  for (let level = 1; level <= 10; level++) {
+    const id = 'depth-' + level;
+    folders[id] = { id, name: 'Depth ' + level, parentId, createdAt: 1 };
+    parentId = id;
+  }
+  await page.addInitScript(
+    (doc) => {
+      localStorage.setItem('notick:doc:v1', JSON.stringify(doc));
+    },
+    { ...folderFixture, folders },
+  );
+  await page.goto('/folder/depth-10');
+  const main = page.getByRole('main');
+  await expect(main.getByRole('button', { name: 'New folder' })).toBeDisabled();
+  await page.goto('/folder/branch');
+  await main.getByLabel('More folder actions').click();
+  await main.getByRole('button', { name: 'Move' }).click();
+  const destination = page.getByRole('dialog').getByLabel('Destination');
+  await expect(destination.locator('option[value="depth-8"]')).toHaveCount(1);
+  await expect(destination.locator('option[value="depth-9"]')).toHaveCount(0);
+  await expect(destination.locator('option[value="leaf"]')).toHaveCount(0);
+  await destination.selectOption('depth-8');
+  await page.getByRole('dialog').getByRole('button', { name: 'Move' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await page.goto('/folder/leaf');
+  await expect(main.getByRole('button', { name: 'New folder' })).toBeDisabled();
+});
+
+test('inserts internal folder and note links and copies an item URL', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.addInitScript((doc) => {
+    localStorage.setItem('notick:doc:v1', JSON.stringify(doc));
+  }, folderFixture);
+  await page.goto('/note/origin');
+  const main = page.getByRole('main');
+  const text = main.getByRole('textbox', { name: 'Text', exact: true });
+  const dialog = page.getByRole('dialog');
+  for (const [id, label] of [
+    ['folder:leaf', 'Leaf'],
+    ['note:target', 'Linked note'],
+  ]) {
+    await text.last().fill('/link');
+    await text.last().press('Enter');
+    await dialog.getByLabel('Choose an item').selectOption(id);
+    await dialog.getByRole('button', { name: 'Insert link' }).click();
+    await expect(main.getByRole('link', { name: label })).toBeVisible();
+  }
+
+  await page.reload();
+  await main.getByRole('link', { name: 'Leaf' }).click();
+  await expect(page).toHaveURL(/\/folder\/leaf$/);
+  await main.getByLabel('More folder actions').click();
+  await main.getByRole('button', { name: 'Copy link' }).click();
+  await expect(page.getByText('Link copied.')).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(page.url());
+
+  await page.goto('/note/origin');
+  await main.getByRole('link', { name: 'Linked note' }).click();
+  await expect(page).toHaveURL(/\/note\/target$/);
+});
+
+test('persists Russian UI and the dark theme from Settings', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('link', { name: 'Settings' }).click();
+  await expect(page.getByLabel('Language')).toHaveValue('en');
+  await expect(page.getByLabel('Theme')).toHaveValue('light');
+  await page.getByLabel('Theme').selectOption('dark');
+  await page.getByLabel('Language').selectOption('ru');
+  await expect(page.getByRole('heading', { name: 'Настройки' })).toBeVisible();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'notick-dark');
+  await page.reload();
+  await expect(page.getByLabel('Тема')).toHaveValue('dark');
+  await expect(page.getByLabel('Язык')).toHaveValue('ru');
+  await expect(page.getByRole('button', { name: 'Выгрузить JSON' })).toBeVisible();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'ru');
+  await page.getByRole('button', { name: 'Поиск', exact: true }).click();
+  await expect(page.getByRole('searchbox', { name: 'Поиск по заметкам и папкам' })).toBeFocused();
+});
+
+test.describe('mobile workspace', () => {
+  test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+
+  test('has large controls and closes the note list after tapping outside', async ({ page }) => {
+    await page.goto('/');
+    const open = page.getByRole('button', { name: 'Expand sidebar' });
+    await expect(open).toBeVisible();
+    expect((await open.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+    await open.tap();
+    await expect(page.getByRole('navigation', { name: 'Workspace' })).toBeVisible();
+    await page.touchscreen.tap(370, 140);
+    await expect(page.getByRole('navigation', { name: 'Workspace' })).toHaveCount(0);
+    await expect(open).toBeVisible();
+
+    await page.getByRole('button', { name: 'Search', exact: true }).tap();
+    const search = page.getByRole('dialog', { name: 'Search' });
+    await expect(search).toBeVisible();
+    const bar = await search.getByRole('searchbox').boundingBox();
+    expect(bar?.height).toBeGreaterThanOrEqual(44);
+    await search.getByRole('button', { name: 'Close search' }).tap();
+
+    await page.getByRole('link', { name: 'Settings' }).tap();
+    await expect(page.getByRole('button', { name: 'Export JSON' })).toBeInViewport();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      390,
+    );
+  });
+});

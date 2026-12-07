@@ -12,6 +12,7 @@ const definitions: Record<BlockType, { label: string; class: string }> = {
   toggleList: { label: 'Toggle list', class: 'text-base' },
   callout: { label: 'Callout', class: 'text-base' },
   divider: { label: 'Divider', class: '' },
+  link: { label: 'Link', class: '' },
 };
 
 export const blockRegistry = definitions;

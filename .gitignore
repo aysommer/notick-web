@@ -10,3 +10,6 @@ docs/
 # editor & OS
 .DS_Store
 *.local
+# browser test output
+playwright-report/
+test-results/
