@@ -23,24 +23,24 @@ export function BlockInput(props: BlockInputProps) {
 
   return (
     <div
-      class="flex min-w-0 flex-1 items-start gap-2 rounded"
+      class="notick-block-body flex min-w-0 flex-1 items-start gap-2 rounded"
       classList={{ 'bg-base-200 px-2 py-1': props.block.type === 'callout' }}
     >
       <Show when={props.block.type === 'bulletedList'}>
-        <span aria-hidden="true" class="select-none leading-6">
+        <span aria-hidden="true" class="notick-block-marker select-none leading-6">
           •
         </span>
       </Show>
       <Show when={props.block.type === 'numberedList'}>
-        <span aria-hidden="true" class="select-none leading-6">
+        <span aria-hidden="true" class="notick-block-marker select-none leading-6">
           {props.number}.
         </span>
       </Show>
       <Show when={props.block.type === 'toDoList'}>
-        <label class="grid shrink-0 place-items-center sm:my-1 max-sm:size-11">
+        <label class="notick-checkbox-target grid shrink-0 place-items-center">
           <input
             type="checkbox"
-            class="checkbox checkbox-sm max-sm:size-6"
+            class="checkbox checkbox-sm size-4"
             aria-label={t('Completed')}
             checked={props.block.checked ?? false}
             onChange={(event) => props.onCheck(event.currentTarget.checked)}
@@ -59,7 +59,7 @@ export function BlockInput(props: BlockInputProps) {
         </button>
       </Show>
       <Show when={props.block.type === 'callout'}>
-        <span aria-hidden="true" class="select-none leading-6">
+        <span aria-hidden="true" class="notick-block-marker select-none leading-6">
           ⓘ
         </span>
       </Show>

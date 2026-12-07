@@ -55,6 +55,21 @@ body {
   overflow-wrap: anywhere;
 }
 
+.notick-block-body {
+  --notick-block-inset: 0px;
+}
+
+.notick-block-body > .notick-block-input,
+.notick-block-marker {
+  margin-block: var(--notick-block-inset);
+}
+
+.notick-checkbox-target {
+  inline-size: 1.25rem;
+  block-size: calc(1.5rem + 2 * var(--notick-block-inset));
+  cursor: pointer;
+}
+
 @plugin 'daisyui/theme' {
   name: 'notick-dark';
   color-scheme: dark;
@@ -95,6 +110,16 @@ body {
   #root .notick-touch-square {
     width: 44px;
     min-width: 44px;
+  }
+
+  .notick-block-body {
+    --notick-block-inset: 0.625rem;
+  }
+
+  .notick-checkbox-target {
+    inline-size: 2.75rem;
+    justify-items: end;
+    padding-inline-end: 0.25rem;
   }
 
   #root .notick-block-handle {

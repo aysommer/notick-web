@@ -233,3 +233,58 @@ test.describe('compact layout', () => {
     );
   });
 });
+
+for (const mobile of [false, true]) {
+  test.describe(mobile ? 'mobile checklist layout' : 'desktop checklist layout', () => {
+    if (mobile) test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+
+    test('aligns the checkbox to the first line at the same size as the text', async ({ page }) => {
+      const doc = structuredClone(fixture);
+      doc.notes.first.blocks = [
+        { id: 'plain', type: 'paragraph', text: 'Plain text' },
+        { id: 'single', type: 'toDoList', text: 'Single line' },
+        { id: 'multi', type: 'toDoList', text: 'First line\nSecond line' },
+      ];
+      await page.addInitScript((workspace) => {
+        localStorage.setItem('notick:doc:v1', JSON.stringify(workspace));
+      }, doc);
+
+      await page.goto('/note/first');
+      const boxes = page.getByRole('checkbox', { name: 'Completed' });
+      await expect(boxes).toHaveCount(2);
+      const tasks = page.getByRole('textbox', { name: 'To-do list' });
+      const plain = page.getByRole('textbox', { name: 'Text', exact: true });
+      const inset = await plain.evaluate(
+        (field) =>
+          field.getBoundingClientRect().top -
+          field.closest('[data-block-id]')!.getBoundingClientRect().top,
+      );
+
+      for (let index = 0; index < 2; index++) {
+        const checkbox = (await boxes.nth(index).boundingBox())!;
+        const text = await tasks.nth(index).evaluate((field) => {
+          const { fontSize, lineHeight, paddingTop } = getComputedStyle(field);
+          const top = field.getBoundingClientRect().top;
+          return {
+            fontSize: parseFloat(fontSize),
+            center: top + parseFloat(paddingTop) + parseFloat(lineHeight) / 2,
+            inset: top - field.closest('[data-block-id]')!.getBoundingClientRect().top,
+          };
+        });
+        expect(checkbox.width).toBeCloseTo(text.fontSize, 0);
+        expect(checkbox.height).toBeCloseTo(text.fontSize, 0);
+        expect(checkbox.y + checkbox.height / 2).toBeCloseTo(text.center, 0);
+        expect(text.inset).toBeCloseTo(inset, 0);
+      }
+
+      if (mobile) {
+        const target = boxes.first().locator('..');
+        const bounds = (await target.boundingBox())!;
+        expect(bounds.width).toBeGreaterThanOrEqual(44);
+        expect(bounds.height).toBeGreaterThanOrEqual(44);
+        await target.tap({ position: { x: 2, y: 2 } });
+        await expect(boxes.first()).toBeChecked();
+      }
+    });
+  });
+}
