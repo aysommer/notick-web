@@ -637,7 +637,7 @@ export function BlockEditor(props: { noteId: string }) {
                     {(command, index) => (
                       <button
                         type="button"
-                        class="btn btn-ghost btn-sm w-full justify-start"
+                        class="btn btn-ghost btn-sm w-full justify-start gap-2 text-start"
                         classList={{ 'btn-active': index() === option() }}
                         ref={(element) =>
                           createEffect(() => {
@@ -652,6 +652,7 @@ export function BlockEditor(props: { noteId: string }) {
                             chooseCommand(id, command.type, getBookmark(id, element));
                         }}
                       >
+                        <Icon name={command.icon} size={16} class="shrink-0 opacity-75" />
                         {t(command.label)}
                       </button>
                     )}
