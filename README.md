@@ -1,8 +1,8 @@
 # notick (web)
 
 A notes app that runs in the browser. Notes are made of blocks and organized into
-folders. Data is stored as JSON in the browser's localStorage; there is no backend
-and no sync.
+folders. The workspace stays in this browser in IndexedDB. JSON backups can be
+used to move data between browsers.
 
 ## Stack
 
@@ -34,13 +34,15 @@ Each feature lives in its own folder and exposes its public API through `index.t
 src/
   app/          # app shell, topbar, global styles, theme tokens
   controls/     # reusable primitives: button, icon, tooltip, search-input
-  editor/       # block editor engine (Stage 3)
+  blocks/       # block registry
+  editor/       # block editor and keyboard commands
   routes/       # route tree and lazy route registration
   sidebar/      # search, folder tree, note list
-  store/        # zustand stores and persistence
-  services/     # storage adapters, id generation
+  store/        # zustand stores
+  services/     # persistence, backups, search, IDs
   types/        # domain types
   views/        # route-level views: home, folder
+  workspace/    # workspace actions and backup dialogs
 ```
 
 A folder is imported only through its `index.ts`; internal files are private.
@@ -55,6 +57,15 @@ schema version for future migrations. Types are in `src/types/index.ts`.
 Open **Workspace backup** in the sidebar to download a JSON file with all notes
 and folders. Importing a backup replaces the current workspace after confirmation.
 The app supports backups using schema version 1.
+
+Existing browser data is copied from `localStorage` into IndexedDB on first load.
+The original entry remains as a legacy copy. Use **Export JSON** for a current
+backup.
+
+## Development
+
+See [architecture](ARCHITECTURE.md) for storage and editor behavior and
+[CONTRIBUTING.md](CONTRIBUTING.md) for local checks.
 
 ## Roadmap
 

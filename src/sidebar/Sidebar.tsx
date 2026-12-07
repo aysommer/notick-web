@@ -6,7 +6,7 @@ import { createNoteSearch, folderTrail } from '@/services';
 import { useNotesStore, useUiStore } from '@/store';
 import { NewFolderButton, NewNoteButton, WorkspaceBackup } from '@/workspace';
 import { SidebarList } from './SidebarList';
-import { sidebarTree, type SidebarRow } from './sidebarRows';
+import { sidebarTree, type SidebarNote, type SidebarRow } from './sidebarRows';
 
 const rowClass =
   'flex h-8 min-w-0 flex-1 items-center gap-2 rounded px-2 text-left text-sm hover:bg-base-300/50 aria-[current=page]:bg-base-300';
@@ -52,22 +52,54 @@ export function Sidebar() {
     ),
   );
 
+  const sidebarNotes = createMemo<SidebarNote[]>(
+    () =>
+      Object.values(notes()).map(({ id, folderId, title, icon }) => ({
+        id,
+        folderId,
+        title,
+        icon,
+      })),
+    [],
+    {
+      equals: (previous, next) =>
+        previous.length === next.length &&
+        previous.every((item, index) => {
+          const current = next[index];
+          return (
+            item.id === current.id &&
+            item.folderId === current.folderId &&
+            item.title === current.title &&
+            item.icon === current.icon
+          );
+        }),
+    },
+  );
+  const sidebarNoteById = createMemo(() => new Map(sidebarNotes().map((note) => [note.id, note])));
   const query = () => searchQuery().trim();
-  const searchIds = createMemo(() => {
-    indexRevision();
-    return query() ? search.search(query()) : [];
-  });
+  const searchIds = createMemo(
+    () => {
+      indexRevision();
+      return query() ? search.search(query()) : [];
+    },
+    [],
+    {
+      equals: (previous, next) =>
+        previous.length === next.length && previous.every((id, index) => id === next[index]),
+    },
+  );
   const rows = createMemo<SidebarRow[]>(() => {
-    if (!query()) return sidebarTree(folders(), notes(), expanded());
+    if (!query()) return sidebarTree(folders(), sidebarNotes(), expanded());
     const prefix = query().toLocaleLowerCase();
-    const records = notes();
+    const records = sidebarNoteById();
     return [
       ...Object.values(folders())
         .filter(({ name }) => name.toLocaleLowerCase().startsWith(prefix))
         .map((item) => ({ kind: 'folder' as const, item, depth: 0, hasChildren: false })),
-      ...searchIds()
-        .filter((id) => Object.hasOwn(records, id))
-        .map((id) => ({ kind: 'note' as const, item: records[id], depth: 0 })),
+      ...searchIds().flatMap((id) => {
+        const item = records.get(id);
+        return item ? [{ kind: 'note' as const, item, depth: 0 }] : [];
+      }),
     ];
   });
 

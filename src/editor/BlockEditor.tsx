@@ -45,7 +45,19 @@ export function BlockEditor(props: { noteId: string }) {
   const blocks = createMemo(() => (note()?.blocks.length ? note().blocks : [initialBlock]));
   const byId = createMemo(() => new Map(blocks().map((block) => [block.id, block])));
   const [collapsed, setCollapsed] = createSignal(new Set<string>());
-  const rows = createMemo(() => getBlockRows(blocks(), collapsed()));
+  const rows = createMemo(() => getBlockRows(blocks(), collapsed()), undefined, {
+    equals: (previous, next) =>
+      previous.length === next.length &&
+      previous.every((row, index) => {
+        const current = next[index];
+        return (
+          row.id === current.id &&
+          row.parentId === current.parentId &&
+          row.depth === current.depth &&
+          row.number === current.number
+        );
+      }),
+  });
   const rowById = createMemo(() => new Map(rows().map((row) => [row.id, row])));
   const [active, setActive] = createSignal<string | null>(null);
   const [slashDismissed, setSlashDismissed] = createSignal(false);
@@ -340,7 +352,7 @@ export function BlockEditor(props: { noteId: string }) {
       />
       <For each={rows().map(({ id }) => id)}>
         {(id) => {
-          const block = () => byId().get(id)!;
+          const block = createMemo(() => byId().get(id)!);
           const row = () => rowById().get(id)!;
           return (
             <div

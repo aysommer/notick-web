@@ -9,10 +9,12 @@ import {
 } from '@tanstack/solid-router';
 
 import { Sidebar } from '@/sidebar';
-import { flushStorage, useNotesStore } from '@/store';
+import { downloadBackup } from '@/services';
+import { clearRecovery, flushStorage, useNotesStore } from '@/store';
 
 function AppShell() {
   const saveError = useNotesStore((s) => s.saveError);
+  const recovery = useNotesStore((s) => s.recoveryDocument);
 
   return (
     <div class="flex h-screen w-full overflow-hidden bg-base-100 text-base-content">
@@ -24,6 +26,23 @@ function AppShell() {
               <p role="alert">{message()}</p>
               <button type="button" class="btn btn-sm" onClick={() => void flushStorage()}>
                 Retry save
+              </button>
+            </div>
+          )}
+        </Show>
+        <Show when={recovery()}>
+          {(doc) => (
+            <div class="alert alert-warning shrink-0">
+              <p role="alert">This tab has unsaved edits from an older workspace revision.</p>
+              <button
+                type="button"
+                class="btn btn-sm"
+                onClick={() => {
+                  downloadBackup(doc());
+                  clearRecovery();
+                }}
+              >
+                Download recovery JSON
               </button>
             </div>
           )}

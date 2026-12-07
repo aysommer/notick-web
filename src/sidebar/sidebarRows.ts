@@ -1,16 +1,18 @@
 import type { Folder, Note } from '@/types';
 
+export type SidebarNote = Pick<Note, 'id' | 'folderId' | 'title' | 'icon'>;
+
 export type SidebarRow =
   | { kind: 'folder'; item: Folder; depth: number; hasChildren: boolean }
-  | { kind: 'note'; item: Note; depth: number };
+  | { kind: 'note'; item: SidebarNote; depth: number };
 
 export function sidebarTree(
   folders: Record<string, Folder>,
-  notes: Record<string, Note>,
+  notes: SidebarNote[],
   expanded: ReadonlySet<string>,
 ): SidebarRow[] {
   const subfolders = new Map<string | null, Folder[]>();
-  const folderNotes = new Map<string | null, Note[]>();
+  const folderNotes = new Map<string | null, SidebarNote[]>();
   const parentOf = (id: string | null) => (id !== null && Object.hasOwn(folders, id) ? id : null);
 
   for (const folder of Object.values(folders)) {
@@ -18,7 +20,7 @@ export function sidebarTree(
     if (!subfolders.has(parent)) subfolders.set(parent, []);
     subfolders.get(parent)?.push(folder);
   }
-  for (const note of Object.values(notes)) {
+  for (const note of notes) {
     const parent = parentOf(note.folderId);
     if (!folderNotes.has(parent)) folderNotes.set(parent, []);
     folderNotes.get(parent)?.push(note);

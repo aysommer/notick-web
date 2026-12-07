@@ -1,7 +1,7 @@
 import { create } from 'solid-zustand';
 import type { Block, Folder, Note, NotickDocument } from '@/types';
 import { DOCUMENT_VERSION } from '@/types';
-import { canMoveFolder, createId, createLocalStorageAdapter, type SaveResult } from '@/services';
+import { canMoveFolder, createId, createIndexedDbAdapter, type SaveResult } from '@/services';
 
 /**
  * Notes & folders state (F1). Every mutation queues a debounced write to the
@@ -12,6 +12,7 @@ interface NotesState {
   folders: Record<string, Folder>;
   hydrated: boolean;
   saveError: string | null;
+  recoveryDocument: NotickDocument | null;
 
   hydrate: (notes: Record<string, Note>, folders: Record<string, Folder>) => void;
   createNote: (folderId: string | null) => Note;
@@ -32,13 +33,20 @@ const saveMessages = {
   failed: 'Could not save your notes. Changes are still in this tab. Try saving again.',
 };
 
-const storage = createLocalStorageAdapter((result) => {
-  useNotesStore.setState({ saveError: saveMessages[result] });
-});
+const storage = createIndexedDbAdapter(
+  (result) => useNotesStore.setState({ saveError: saveMessages[result] }),
+  (recoveryDocument) => useNotesStore.setState({ recoveryDocument }),
+);
 
 /** Writes any queued document immediately (used on page unload). */
-export function flushStorage(): Promise<void> {
+export function flushStorage(onHide = false): Promise<void> {
+  if (onHide) storage.checkpoint();
   return storage.flush();
+}
+
+export function clearRecovery() {
+  storage.clearRecovery();
+  useNotesStore.setState({ recoveryDocument: null });
 }
 
 /** Loads and validates the stored document, or null when storage is empty. */
@@ -71,6 +79,7 @@ export const useNotesStore = create<NotesState>((set, get) => ({
   folders: {},
   hydrated: false,
   saveError: null,
+  recoveryDocument: null,
 
   hydrate: (notes, folders) => {
     set(() => ({ notes, folders, hydrated: true }));

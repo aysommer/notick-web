@@ -23,9 +23,16 @@ export function App() {
 
   // Persist queued writes before the page goes away; the debounce window
   // would otherwise drop the last edit on a fast reload.
-  const flushOnHide = () => void flushStorage();
+  const flushOnHide = () => void flushStorage(true);
+  const onVisibilityChange = () => {
+    if (document.visibilityState === 'hidden') flushOnHide();
+  };
   window.addEventListener('pagehide', flushOnHide);
-  onCleanup(() => window.removeEventListener('pagehide', flushOnHide));
+  document.addEventListener('visibilitychange', onVisibilityChange);
+  onCleanup(() => {
+    window.removeEventListener('pagehide', flushOnHide);
+    document.removeEventListener('visibilitychange', onVisibilityChange);
+  });
 
   return (
     <Show
