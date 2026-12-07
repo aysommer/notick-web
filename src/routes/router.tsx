@@ -38,7 +38,8 @@ function AppShell() {
       <div class="relative flex min-h-0 flex-1 overflow-hidden">
         <Sidebar />
         <main
-          class="relative flex h-full min-w-0 flex-1 flex-col overflow-hidden rounded-tl-2xl bg-base-100"
+          class="relative flex h-full min-w-0 flex-1 flex-col overflow-hidden bg-base-100"
+          classList={{ 'sm:rounded-tl-2xl': sidebarOpen() }}
           inert={compact() && sidebarOpen()}
         >
           <Show when={saveError()}>
