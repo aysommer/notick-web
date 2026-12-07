@@ -12,6 +12,7 @@ import {
 
 import { AppHeader } from '@/app';
 import { t } from '@/i18n';
+import { Home } from '@/views/home';
 import { Sidebar } from '@/sidebar';
 import { downloadBackup } from '@/services';
 import { clearRecovery, flushStorage, useNotesStore, useUiStore } from '@/store';
@@ -39,7 +40,6 @@ function AppShell() {
         <Sidebar />
         <main
           class="relative flex h-full min-w-0 flex-1 flex-col overflow-hidden bg-base-100"
-          classList={{ 'sm:rounded-tl-2xl': sidebarOpen() }}
           inert={compact() && sidebarOpen()}
         >
           <Show when={saveError()}>
@@ -90,12 +90,10 @@ function RouteSkeleton() {
   );
 }
 
-/** Wraps a lazy route component in Suspense with a daisyUI skeleton. */
-function withSuspense(component: () => JSX.Element) {
-  return <Suspense fallback={<RouteSkeleton />}>{component()}</Suspense>;
+function withSuspense(component: () => JSX.Element, fallback?: JSX.Element) {
+  return <Suspense fallback={fallback}>{component()}</Suspense>;
 }
 
-const Home = lazy(() => import('@/views/home'));
 const FolderView = lazy(() => import('@/views/folder'));
 const NoteView = lazy(() => import('@/editor'));
 const Settings = lazy(() => import('@/views/settings'));
@@ -106,13 +104,13 @@ const rootRoute = createRootRoute({ component: AppShell });
 const indexRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/',
-  component: () => withSuspense(Home),
+  component: Home,
 });
 
 const noteRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/note/$noteId',
-  component: () => withSuspense(NoteView),
+  component: () => withSuspense(NoteView, <RouteSkeleton />),
 });
 
 const folderRoute = createRoute({

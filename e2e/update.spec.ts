@@ -73,9 +73,19 @@ test('recovers a folder subtree from Trash and permanently removes it on confirm
   await page.goto('/folder/alpha');
   const main = page.getByRole('main');
   const dialog = page.getByRole('dialog');
-  async function sendToTrash() {
+  async function openDeleteDialog() {
     await main.getByLabel('More page actions').click();
     await main.getByRole('button', { name: 'Delete', exact: true }).click();
+  }
+  await openDeleteDialog();
+  await dialog.getByRole('heading', { name: 'Delete page' }).click();
+  await expect(dialog).toBeVisible();
+  await page.mouse.click(10, 10);
+  await expect(dialog).toHaveCount(0);
+  await expect(page).toHaveURL(/\/folder\/alpha$/);
+
+  async function sendToTrash() {
+    await openDeleteDialog();
     const confirm = dialog.getByRole('button', { name: 'Delete', exact: true });
     await expect(confirm).toHaveCSS('color', 'oklch(1 0 0)');
     await confirm.click();

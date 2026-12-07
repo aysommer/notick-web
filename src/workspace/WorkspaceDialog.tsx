@@ -13,6 +13,7 @@ export function WorkspaceDialog(props: {
   const titleId = createUniqueId();
   const [busy, setBusy] = createSignal(false);
   let dialog!: HTMLDialogElement;
+  let pressedBackdrop = false;
 
   onMount(() => dialog.showModal());
 
@@ -24,6 +25,13 @@ export function WorkspaceDialog(props: {
       class="modal"
       aria-labelledby={titleId}
       onClose={props.onClose}
+      onPointerDown={(event) => {
+        pressedBackdrop = event.target === dialog;
+      }}
+      onClick={(event) => {
+        if (pressedBackdrop && event.target === dialog && !busy()) dialog.close();
+        pressedBackdrop = false;
+      }}
       onCancel={(event) => {
         if (busy()) event.preventDefault();
       }}

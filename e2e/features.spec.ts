@@ -109,6 +109,18 @@ test('persists Russian UI and the dark theme from Settings', async ({ page }) =>
   await expect(page.getByRole('searchbox', { name: 'Поиск по страницам' })).toBeFocused();
 });
 
+test('rounds the workspace corner only beside an open desktop sidebar', async ({ page }) => {
+  await page.goto('/');
+  const workspace = page.getByRole('main');
+  const close = page.getByRole('button', { name: 'Collapse sidebar' });
+  await expect(close).toBeVisible();
+  await expect(workspace).not.toHaveCSS('border-top-left-radius', '0px');
+  await close.click();
+  await expect(workspace).toHaveCSS('border-top-left-radius', '0px');
+  await page.getByRole('button', { name: 'Expand sidebar' }).click();
+  await expect(workspace).not.toHaveCSS('border-top-left-radius', '0px');
+});
+
 test.describe('mobile workspace', () => {
   test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 
@@ -116,6 +128,7 @@ test.describe('mobile workspace', () => {
     await page.goto('/');
     const open = page.getByRole('button', { name: 'Expand sidebar' });
     await expect(open).toBeVisible();
+    await expect(page.getByRole('main')).toHaveCSS('border-top-left-radius', '0px');
     expect((await open.boundingBox())?.height).toBeGreaterThanOrEqual(44);
     await open.tap();
     await expect(page.getByRole('navigation', { name: 'Workspace' })).toBeVisible();
