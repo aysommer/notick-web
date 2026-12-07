@@ -1,10 +1,11 @@
+import { isMenuShortcut } from '@/controls/context-menu';
 import { createEffect, createMemo, createSignal, on, Show } from 'solid-js';
 import { Link, useParams } from '@tanstack/solid-router';
 import { Icon } from '@/controls/icon';
 import { t } from '@/i18n';
 import { canMoveFolder, folderHeight, folderTrail, type ItemDrop } from '@/services';
 import { useNotesStore, useUiStore } from '@/store';
-import { NewFolderButton, NewNoteButton } from '@/workspace';
+import { NewFolderButton, NewNoteButton, openWorkspaceContext } from '@/workspace';
 import { SidebarList } from './SidebarList';
 import type { WorkspaceTarget } from '@/types';
 import { sidebarTree, type SidebarRow, type SidebarNote } from './sidebarRows';
@@ -251,6 +252,13 @@ export function Sidebar() {
                       draggable={true}
                       onDragStart={(event) => startDrag(row, event)}
                       onDragEnd={clearDrag}
+                      onContextMenu={(event) =>
+                        openWorkspaceContext(event, { kind: row.kind, id: row.item.id })
+                      }
+                      onKeyDown={(event) => {
+                        if (isMenuShortcut(event))
+                          openWorkspaceContext(event, { kind: row.kind, id: row.item.id });
+                      }}
                       data-row-link
                     >
                       <Icon name="folder" class="shrink-0" size={14} />
@@ -266,6 +274,13 @@ export function Sidebar() {
                     draggable={true}
                     onDragStart={(event) => startDrag(row, event)}
                     onDragEnd={clearDrag}
+                    onContextMenu={(event) =>
+                      openWorkspaceContext(event, { kind: row.kind, id: row.item.id })
+                    }
+                    onKeyDown={(event) => {
+                      if (isMenuShortcut(event))
+                        openWorkspaceContext(event, { kind: row.kind, id: row.item.id });
+                    }}
                     data-row-link
                   >
                     <span class="shrink-0" aria-hidden="true">

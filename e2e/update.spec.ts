@@ -288,3 +288,152 @@ for (const mobile of [false, true]) {
     });
   });
 }
+
+for (const mobile of [false, true]) {
+  test.describe(mobile ? 'mobile editor controls' : 'desktop editor controls', () => {
+    if (mobile) test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+
+    test('centers plus buttons on heading lines and expands text without internal scrollbars', async ({
+      page,
+    }) => {
+      const doc = structuredClone(fixture);
+      doc.notes.first.blocks = [
+        { id: 'plain', type: 'paragraph', text: 'Short text' },
+        {
+          id: 'long',
+          type: 'paragraph',
+          text: Array(50).fill('Wrapped text or a verylongwordwithoutspaces'.repeat(4)).join('\n'),
+        },
+        ...(['heading1', 'heading2', 'heading3', 'heading4'] as const).map((type) => ({
+          id: type,
+          type,
+          text: '',
+        })),
+      ];
+      await page.addInitScript((workspace) => {
+        localStorage.setItem('notick:doc:v1', JSON.stringify(workspace));
+      }, doc);
+      await page.goto('/note/first');
+
+      const headings = page.getByRole('textbox', { name: /^Heading [1-4]$/ });
+      await expect(headings).toHaveCount(4);
+      for (let index = 0; index < 4; index++) {
+        const heading = headings.nth(index);
+        await heading.scrollIntoViewIfNeeded();
+        const layout = await heading.evaluate((field) => {
+          const button = field
+            .closest('[data-block-id]')!
+            .querySelector('button')!
+            .getBoundingClientRect();
+          const lineHeight = parseFloat(getComputedStyle(field).lineHeight);
+          return {
+            buttonCenter: button.y + button.height / 2,
+            textCenter: field.getBoundingClientRect().y + lineHeight / 2,
+          };
+        });
+        expect(layout.buttonCenter).toBeCloseTo(layout.textCenter, 0);
+      }
+
+      const paragraphs = page.getByRole('textbox', { name: 'Text', exact: true });
+      const heights: number[] = [];
+      for (const field of await paragraphs.all()) {
+        await expect(field).toHaveCSS('overflow', 'hidden');
+        const size = await field.evaluate((element) => ({
+          height: element.clientHeight,
+          scrollHeight: element.scrollHeight,
+          width: element.clientWidth,
+          scrollWidth: element.scrollWidth,
+        }));
+        expect(size.scrollHeight).toBeLessThanOrEqual(size.height + 1);
+        expect(size.scrollWidth).toBeLessThanOrEqual(size.width + 1);
+        heights.push(size.height);
+      }
+      expect(heights[1]).toBeGreaterThan(heights[0]);
+      const editorScrolled = await headings.last().evaluate((field) => {
+        let parent = field.parentElement;
+        while (parent && getComputedStyle(parent).overflowY !== 'auto')
+          parent = parent.parentElement;
+        return Boolean(parent && parent.scrollTop > 0);
+      });
+      expect(editorScrolled).toBe(true);
+    });
+  });
+}
+
+test('opens shared note and block actions from the sidebar and editor', async ({ page }) => {
+  const doc = structuredClone(fixture);
+  doc.notes.first.blocks = [
+    { id: 'one', type: 'paragraph', text: 'First block' },
+    { id: 'two', type: 'paragraph', text: 'Second block' },
+  ];
+  await page.addInitScript((workspace) => {
+    localStorage.setItem('notick:doc:v1', JSON.stringify(workspace));
+  }, doc);
+  await page.goto('/note/first');
+  const sidebar = page.getByRole('navigation', { name: 'Workspace' });
+  await sidebar.getByRole('link', { name: 'Second note' }).click({ button: 'right' });
+  const menu = page.getByRole('menu');
+  await menu.getByRole('menuitem', { name: 'Rename' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Note title').fill('Renamed from the sidebar');
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  await expect(sidebar.getByRole('link', { name: 'Renamed from the sidebar' })).toBeVisible();
+  await expect(page).toHaveURL(/\/note\/first$/);
+
+  const first = page.getByRole('textbox', { name: 'Text', exact: true }).first();
+  await first.click({ button: 'right' });
+  await expect(menu.getByRole('menuitem', { name: 'Move up' })).toBeDisabled();
+  await expect(menu.getByRole('menuitem', { name: 'Move down' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(menu).toHaveCount(0);
+  await expect(first).toBeFocused();
+  await first.press('Shift+F10');
+  await menu.getByRole('menuitem', { name: 'Move down' }).click();
+  await expect(first).toHaveValue('Second block');
+});
+
+test('opens contextual actions in a folder and restores its note from Trash', async ({ page }) => {
+  await seed(page);
+  await page.goto('/folder/nested');
+  const main = page.getByRole('main');
+  const note = main.getByRole('link', { name: 'Nested note' });
+  await note.click({ button: 'right' });
+  await page.getByRole('menu').getByRole('menuitem', { name: 'Delete', exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
+  await expect(note).toHaveCount(0);
+  await expect(page).toHaveURL(/\/folder\/nested$/);
+  await page.goto('/trash');
+  await main.getByText('Nested note', { exact: true }).click({ button: 'right' });
+  await page.getByRole('menu').getByRole('menuitem', { name: 'Restore' }).click();
+  await expect(main.getByText('Trash is empty.')).toBeVisible();
+  await page.goto('/folder/nested');
+  await expect(note).toBeVisible();
+});
+
+test('opens actions from search and settings while keeping the dark palette neutral', async ({
+  page,
+}) => {
+  await seed(page);
+  await page.goto('/settings');
+  await page.getByLabel('Theme').selectOption('dark');
+  const baseColor = await page
+    .locator('html')
+    .evaluate((element) => getComputedStyle(element).getPropertyValue('--color-base-100').trim());
+  expect(baseColor).toBe('oklch(21% 0 0)');
+
+  await page.getByRole('button', { name: 'Export JSON' }).click({ button: 'right' });
+  await expect(
+    page.getByRole('menu').getByRole('menuitem', { name: 'Export Markdown' }),
+  ).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Search', exact: true }).click();
+  const search = page.getByRole('dialog', { name: 'Search' });
+  await search.getByRole('searchbox').fill('Nested note');
+  await search.getByRole('link', { name: /^Nested note/ }).click({ button: 'right' });
+  await search.getByRole('menu').getByRole('menuitem', { name: 'Rename' }).click();
+
+  const rename = page.getByRole('dialog', { name: 'Rename note' });
+  await rename.getByLabel('Note title').fill('Nested note renamed');
+  await rename.getByRole('button', { name: 'Save' }).click();
+  await expect(search.getByRole('link', { name: /^Nested note renamed/ })).toBeVisible();
+});

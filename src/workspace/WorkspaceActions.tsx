@@ -1,5 +1,6 @@
-import { createMemo, createSignal, For, onCleanup, Show } from 'solid-js';
-import { useNavigate } from '@tanstack/solid-router';
+import { createMemo, createSignal, For, onCleanup, onMount, Show } from 'solid-js';
+import { useNavigate, useParams } from '@tanstack/solid-router';
+import { isMenuShortcut } from '@/controls/context-menu';
 import { Icon } from '@/controls/icon';
 import { t } from '@/i18n';
 import {
@@ -10,7 +11,7 @@ import {
   MAX_FOLDER_LEVELS,
 } from '@/services';
 import { useNotesStore } from '@/store';
-import type { Folder, Note } from '@/types';
+import type { Folder, Note, WorkspaceTarget } from '@/types';
 import { WorkspaceDialog } from './WorkspaceDialog';
 
 const noteIcons = ['📄', '📌', '📝', '📚', '💡', '✅', '📅', '🎯', '⭐', '💼', '🏠', '🌱'];
@@ -22,7 +23,21 @@ const actionLabels = {
   link: 'Copy link',
 };
 const actionIcons = { rename: 'edit', move: 'move', icon: 'smile', delete: 'trash', link: 'link' };
-type Action = keyof typeof actionLabels;
+export type Action = keyof typeof actionLabels;
+
+export function operations(kind: WorkspaceTarget['kind']) {
+  return kind === 'note'
+    ? (['rename', 'move', 'icon', 'link', 'delete'] as const)
+    : (['rename', 'move', 'link', 'delete'] as const);
+}
+
+export function operationInfo(operation: Action) {
+  return {
+    label: t(operation === 'icon' ? 'Icon' : actionLabels[operation]),
+    icon: actionIcons[operation],
+    destructive: operation === 'delete',
+  };
+}
 
 function NameField(props: { value?: string; label: string }) {
   return (
@@ -137,13 +152,19 @@ export function NewNoteButton(props: {
   );
 }
 
-export function WorkspaceActions(props: { item: Note | Folder }) {
+export function WorkspaceActions(props: {
+  item: Note | Folder;
+  initialAction?: Action;
+  onDone?: () => void;
+  onContextMenu?: (event: MouseEvent | KeyboardEvent, target: WorkspaceTarget) => void;
+}) {
   const navigate = useNavigate();
+  const params = useParams({ strict: false });
   const folders = useNotesStore((state) => state.folders);
   const [action, setAction] = createSignal<Action>();
   const [moveError, setMoveError] = createSignal(false);
   const [copied, setCopied] = createSignal(false);
-  const kind = () => ('blocks' in props.item ? 'note' : 'folder');
+  const kind = (): WorkspaceTarget['kind'] => ('blocks' in props.item ? 'note' : 'folder');
   const label = () => ('blocks' in props.item ? props.item.title : props.item.name);
   const parent = () => ('blocks' in props.item ? props.item.folderId : props.item.parentId);
   const link = () =>
@@ -157,7 +178,10 @@ export function WorkspaceActions(props: { item: Note | Folder }) {
       await navigator.clipboard.writeText(link());
       setCopied(true);
       clearTimeout(copyTimer);
-      copyTimer = setTimeout(() => setCopied(false), 3500);
+      copyTimer = setTimeout(() => {
+        setCopied(false);
+        props.onDone?.();
+      }, 3500);
       return true;
     } catch {
       return false;
@@ -177,6 +201,23 @@ export function WorkspaceActions(props: { item: Note | Folder }) {
           .join(' / '),
       }))
       .sort((a, b) => a.path.localeCompare(b.path));
+  });
+
+  function selectOperation(operation: Action) {
+    if (menu) menu.open = false;
+    setMoveError(false);
+    setCopied(false);
+    if (operation === 'link') {
+      void copyLink().then((success) => {
+        if (!success) setAction(operation);
+      });
+    } else {
+      setAction(operation);
+    }
+  }
+
+  onMount(() => {
+    if (props.initialAction) selectOperation(props.initialAction);
   });
 
   function submit(operation: Action, data: FormData) {
@@ -199,11 +240,19 @@ export function WorkspaceActions(props: { item: Note | Folder }) {
       store.setNoteIcon(item.id, String(data.get('icon') ?? '') || undefined);
     } else if (operation === 'delete') {
       const destination = parent();
+      const { noteId, folderId } = params();
       if ('blocks' in item) store.deleteNote(item.id);
       else store.deleteFolder(item.id);
+      const remaining = useNotesStore.getState();
+      const currentRemoved =
+        (noteId && Object.hasOwn(store.notes, noteId) && !Object.hasOwn(remaining.notes, noteId)) ||
+        (folderId &&
+          Object.hasOwn(store.folders, folderId) &&
+          !Object.hasOwn(remaining.folders, folderId));
+      if (!currentRemoved) return true;
       if (
         destination !== null &&
-        Object.hasOwn(store.folders, destination) &&
+        Object.hasOwn(remaining.folders, destination) &&
         destination !== item.id
       ) {
         void navigate({ to: '/folder/$folderId', params: { folderId: destination } });
@@ -216,59 +265,43 @@ export function WorkspaceActions(props: { item: Note | Folder }) {
 
   return (
     <>
-      <details
-        class="dropdown dropdown-end"
-        ref={(element) => {
-          menu = element;
-        }}
-      >
-        <summary
-          class="btn btn-ghost btn-sm btn-square notick-touch-square"
-          aria-label={t(kind() === 'note' ? 'More note actions' : 'More folder actions')}
+      <Show when={!props.initialAction}>
+        <details
+          class="dropdown dropdown-end"
+          ref={(element) => {
+            menu = element;
+          }}
         >
-          <Icon name="more-horizontal" size={16} />
-        </summary>
-        <div class="dropdown-content menu z-30 w-max min-w-40 max-w-[calc(100vw-1rem)] rounded-box border border-base-300 bg-base-100 p-1 shadow">
-          <For
-            each={
-              kind() === 'note'
-                ? (['rename', 'move', 'icon', 'link', 'delete'] as const)
-                : (['rename', 'move', 'link', 'delete'] as const)
+          <summary
+            class="btn btn-ghost btn-sm btn-square notick-touch-square"
+            aria-label={t(kind() === 'note' ? 'More note actions' : 'More folder actions')}
+            onContextMenu={(event) =>
+              props.onContextMenu?.(event, { kind: kind(), id: props.item.id })
             }
+            onKeyDown={(event) => {
+              if (isMenuShortcut(event))
+                props.onContextMenu?.(event, { kind: kind(), id: props.item.id });
+            }}
           >
-            {(operation) => (
-              <button
-                type="button"
-                class="btn btn-ghost btn-sm justify-start gap-2 text-left"
-                classList={{ 'text-error': operation === 'delete' }}
-                onClick={() => {
-                  menu.open = false;
-                  setMoveError(false);
-                  setCopied(false);
-                  if (operation === 'link') {
-                    void copyLink().then((success) => {
-                      if (!success) setAction(operation);
-                    });
-                  } else {
-                    setAction(operation);
-                  }
-                }}
-              >
-                <Icon name={actionIcons[operation]} size={16} class="shrink-0" />
-                <span>
-                  {t(
-                    operation === 'icon'
-                      ? 'Icon'
-                      : operation === 'link'
-                        ? 'Copy link'
-                        : actionLabels[operation],
-                  )}
-                </span>
-              </button>
-            )}
-          </For>
-        </div>
-      </details>
+            <Icon name="more-horizontal" size={16} />
+          </summary>
+          <div class="dropdown-content menu z-30 w-max min-w-40 max-w-[calc(100vw-1rem)] rounded-box border border-base-300 bg-base-100 p-1 shadow">
+            <For each={operations(kind())}>
+              {(operation) => (
+                <button
+                  type="button"
+                  class="btn btn-ghost btn-sm justify-start gap-2 text-left"
+                  classList={{ 'text-error': operationInfo(operation).destructive }}
+                  onClick={() => selectOperation(operation)}
+                >
+                  <Icon name={operationInfo(operation).icon} size={16} class="shrink-0" />
+                  <span>{operationInfo(operation).label}</span>
+                </button>
+              )}
+            </For>
+          </div>
+        </details>
+      </Show>
       <Show when={copied()}>
         <span role="status" class="toast toast-end z-40">
           <span class="alert alert-success">{t('Link copied.')}</span>
@@ -294,7 +327,10 @@ export function WorkspaceActions(props: { item: Note | Folder }) {
                     : 'Save',
             )}
             destructive={operation === 'delete'}
-            onClose={() => setAction(undefined)}
+            onClose={() => {
+              setAction(undefined);
+              props.onDone?.();
+            }}
             onSubmit={(data) => submit(operation, data)}
           >
             <Show when={operation === 'rename'}>

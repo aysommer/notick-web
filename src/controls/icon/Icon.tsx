@@ -12,6 +12,10 @@ const PATHS: Record<string, string> = {
   'panel-left': 'M3 3h18v18H3V3m6 0v18', // simplified sidebar toggle
   trash: 'M3 6h18M8 6V3h8v3m3 0-1 15H6L5 6m5 4v7m4-7v7',
   edit: 'M12 20h9M16 4l4 4L9 19l-5 1 1-5L16 4Z',
+  'arrow-up': 'M12 19V5m-6 6 6-6 6 6',
+  'arrow-down': 'M12 5v14m-6-6 6 6 6-6',
+  indent: 'M12 5h9m-9 7h9m-9 7h9M4 8l4 4-4 4',
+  outdent: 'M12 5h9m-9 7h9m-9 7h9M8 8l-4 4 4 4',
   move: 'M3 12h18M12 3v18m-3-15 3-3 3 3m-9 3-3 3 3 3m9 3-3 3-3-3m9-9 3 3-3 3',
   smile: 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM8 14c2 3 6 3 8 0M9 10h.01M15 10h.01',
   restore: 'M3 12a9 9 0 1 1 3 7M3 4v8h8',

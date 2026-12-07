@@ -1,3 +1,5 @@
+import { ContextMenuHost } from '@/controls/context-menu';
+import { WorkspaceItemContext } from '@/workspace';
 import { createSignal, lazy, onCleanup, onMount, Show, Suspense, type JSX } from 'solid-js';
 import {
   createRootRoute,
@@ -31,6 +33,8 @@ function AppShell() {
   return (
     <div class="flex h-dvh w-full flex-col overflow-hidden bg-base-100 text-base-content">
       <AppHeader />
+      <WorkspaceItemContext />
+      <ContextMenuHost />
       <div class="relative flex min-h-0 flex-1 overflow-hidden">
         <Sidebar />
         <main

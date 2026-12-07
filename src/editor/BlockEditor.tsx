@@ -1,3 +1,4 @@
+import { isMenuShortcut, openContextMenu } from '@/controls/context-menu';
 import { createEffect, createMemo, createSignal, For, Show } from 'solid-js';
 import { blockCommands } from '@/blocks';
 import { Icon } from '@/controls/icon';
@@ -386,6 +387,64 @@ export function BlockEditor(props: { noteId: string }) {
     if (next !== blocks()) commit(next, before);
   }
 
+  function openPicker(id: string) {
+    setPicker((current) => (current === id ? undefined : id));
+    setBlockActions(undefined);
+    setOption(0);
+    focus({ id, start: 0, end: 0 });
+  }
+
+  function blockOperations(id: string) {
+    const previous = siblingOf(id, false);
+    return [
+      {
+        label: t('Move up'),
+        icon: 'arrow-up',
+        disabled: !previous,
+        run: () => runBlockAction(id, 'up'),
+      },
+      {
+        label: t('Move down'),
+        icon: 'arrow-down',
+        disabled: !siblingOf(id, true),
+        run: () => runBlockAction(id, 'down'),
+      },
+      {
+        label: t('Indent'),
+        icon: 'indent',
+        disabled: !previous || byId().get(previous.id)?.type === 'divider',
+        run: () => runBlockAction(id, 'indent'),
+      },
+      {
+        label: t('Outdent'),
+        icon: 'outdent',
+        disabled: rowById().get(id)?.parentId === null,
+        run: () => runBlockAction(id, 'outdent'),
+      },
+      {
+        label: t('Insert link'),
+        icon: 'link',
+        disabled: false,
+        run: () => runBlockAction(id, 'link'),
+      },
+    ];
+  }
+
+  function openBlockContext(event: MouseEvent | KeyboardEvent, id: string) {
+    const block = byId().get(id);
+    const actions = blockOperations(id);
+    if (block && !block.text.trim() && block.type !== 'divider' && block.type !== 'link') {
+      actions.unshift({
+        label: t('Add block'),
+        icon: 'plus',
+        disabled: false,
+        run: () => openPicker(id),
+      });
+    }
+    setBlockActions(undefined);
+    openContextMenu(event, t('Block actions'), actions);
+  }
+
   function moveWithKeyboard(id: string, event: KeyboardEvent) {
     if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
     event.preventDefault();
@@ -435,8 +494,13 @@ export function BlockEditor(props: { noteId: string }) {
           return (
             <div
               data-block-id={id}
-              class="group relative"
+              data-block-type={block().type}
+              class="notick-block-row group relative"
               style={{ 'padding-inline-start': `min(${row().depth * 24}px, 40%)` }}
+              onContextMenu={(event) => openBlockContext(event, id)}
+              onKeyDown={(event) => {
+                if (isMenuShortcut(event)) openBlockContext(event, id);
+              }}
               onDragOver={(event) => handleDropTarget(id, event)}
               onDrop={(event) => handleDropTarget(id, event)}
               onDragLeave={(event) => {
@@ -465,16 +529,11 @@ export function BlockEditor(props: { noteId: string }) {
                   fallback={
                     <button
                       type="button"
-                      class="btn btn-ghost btn-xs btn-square notick-touch-square text-base-content/70"
+                      class="btn btn-ghost btn-xs btn-square notick-touch-square notick-block-control text-base-content/70"
                       aria-label={t('Add block')}
                       aria-expanded={picker() === id}
                       onPointerDown={(event) => event.preventDefault()}
-                      onClick={() => {
-                        setPicker((current) => (current === id ? undefined : id));
-                        setBlockActions(undefined);
-                        setOption(0);
-                        focus({ id, start: 0, end: 0 });
-                      }}
+                      onClick={() => openPicker(id)}
                     >
                       <Icon name="plus" size={16} />
                     </button>
@@ -483,7 +542,7 @@ export function BlockEditor(props: { noteId: string }) {
                   <button
                     type="button"
                     draggable={true}
-                    class="btn btn-ghost btn-xs btn-square notick-touch-square notick-block-handle cursor-grab opacity-0 focus-visible:opacity-100 group-hover:opacity-100"
+                    class="btn btn-ghost btn-xs btn-square notick-touch-square notick-block-control notick-block-handle cursor-grab opacity-0 focus-visible:opacity-100 group-hover:opacity-100"
                     aria-label={t('Block actions')}
                     aria-expanded={blockActions() === id}
                     onClick={() => setBlockActions((current) => (current === id ? undefined : id))}
@@ -550,48 +609,18 @@ export function BlockEditor(props: { noteId: string }) {
                     }
                   }}
                 >
-                  <button
-                    type="button"
-                    class="btn btn-ghost btn-sm justify-start"
-                    disabled={!siblingOf(id, false)}
-                    onClick={() => runBlockAction(id, 'up')}
-                  >
-                    {t('Move up')}
-                  </button>
-                  <button
-                    type="button"
-                    class="btn btn-ghost btn-sm justify-start"
-                    disabled={!siblingOf(id, true)}
-                    onClick={() => runBlockAction(id, 'down')}
-                  >
-                    {t('Move down')}
-                  </button>
-                  <button
-                    type="button"
-                    class="btn btn-ghost btn-sm justify-start"
-                    disabled={
-                      !siblingOf(id, false) ||
-                      byId().get(siblingOf(id, false)!.id)?.type === 'divider'
-                    }
-                    onClick={() => runBlockAction(id, 'indent')}
-                  >
-                    {t('Indent')}
-                  </button>
-                  <button
-                    type="button"
-                    class="btn btn-ghost btn-sm justify-start"
-                    disabled={row().parentId === null}
-                    onClick={() => runBlockAction(id, 'outdent')}
-                  >
-                    {t('Outdent')}
-                  </button>
-                  <button
-                    type="button"
-                    class="btn btn-ghost btn-sm justify-start"
-                    onClick={() => runBlockAction(id, 'link')}
-                  >
-                    {t('Insert link')}
-                  </button>
+                  <For each={blockOperations(id)}>
+                    {(action) => (
+                      <button
+                        type="button"
+                        class="btn btn-ghost btn-sm justify-start"
+                        disabled={action.disabled}
+                        onClick={action.run}
+                      >
+                        {action.label}
+                      </button>
+                    )}
+                  </For>
                 </div>
               </Show>
               <Show when={active() === id && commands().length}>

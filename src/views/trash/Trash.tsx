@@ -1,3 +1,4 @@
+import { isMenuShortcut, openContextMenu } from '@/controls/context-menu';
 import { createSignal, For, Show } from 'solid-js';
 import { Icon } from '@/controls/icon';
 import { t } from '@/i18n';
@@ -16,9 +17,36 @@ export default function Trash() {
   const purge = useNotesStore((state) => state.purgeTrash);
   const [confirmation, setConfirmation] = createSignal<TrashEntry | 'all'>();
 
+  function itemMenu(event: MouseEvent | KeyboardEvent, entry: TrashEntry) {
+    openContextMenu(event, label(entry), [
+      { label: t('Restore'), icon: 'restore', run: () => restore(entry.target) },
+      {
+        label: t('Delete permanently'),
+        icon: 'trash',
+        destructive: true,
+        run: () => setConfirmation(entry),
+      },
+    ]);
+  }
+
+  function trashMenu(event: MouseEvent | KeyboardEvent) {
+    if (!trash().length) return;
+    openContextMenu(event, t('Trash'), [
+      {
+        label: t('Empty Trash'),
+        icon: 'trash',
+        destructive: true,
+        run: () => setConfirmation('all'),
+      },
+    ]);
+  }
+
   return (
     <div class="min-h-0 flex-1 overflow-y-auto">
-      <section class="mx-auto max-w-2xl space-y-4 px-5 py-6 sm:px-8 sm:py-10">
+      <section
+        class="mx-auto max-w-2xl space-y-4 px-5 py-6 sm:px-8 sm:py-10"
+        onContextMenu={trashMenu}
+      >
         <header class="flex flex-wrap items-center justify-between gap-3">
           <h1 class="text-2xl font-semibold">{t('Trash')}</h1>
           <Show when={trash().length}>
@@ -26,6 +54,9 @@ export default function Trash() {
               type="button"
               class="btn btn-ghost text-error"
               onClick={() => setConfirmation('all')}
+              onKeyDown={(event) => {
+                if (isMenuShortcut(event)) trashMenu(event);
+              }}
             >
               <Icon name="trash" size={16} /> {t('Empty Trash')}
             </button>
@@ -38,7 +69,13 @@ export default function Trash() {
           <ul class="divide-y divide-base-300 rounded-box border border-base-300">
             <For each={[...trash()].reverse()}>
               {(entry) => (
-                <li class="flex min-w-0 flex-wrap items-center justify-between gap-2 p-3">
+                <li
+                  class="flex min-w-0 flex-wrap items-center justify-between gap-2 p-3"
+                  onContextMenu={(event) => itemMenu(event, entry)}
+                  onKeyDown={(event) => {
+                    if (isMenuShortcut(event)) itemMenu(event, entry);
+                  }}
+                >
                   <div class="flex min-w-0 items-center gap-2">
                     <Icon
                       name={entry.target.kind === 'folder' ? 'folder' : 'file-text'}

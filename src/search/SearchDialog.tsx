@@ -1,3 +1,5 @@
+import { isMenuShortcut } from '@/controls/context-menu';
+import { openWorkspaceContext } from '@/workspace';
 import { createMemo, createSignal, createUniqueId, For, onCleanup, onMount, Show } from 'solid-js';
 import { Link } from '@tanstack/solid-router';
 import { Icon } from '@/controls/icon';
@@ -151,6 +153,13 @@ export function SearchDialog(props: { onClose: () => void }) {
                         data-search-result
                         to="/folder/$folderId"
                         params={{ folderId: result.item.id }}
+                        onContextMenu={(event) =>
+                          openWorkspaceContext(event, { kind: result.kind, id: result.item.id })
+                        }
+                        onKeyDown={(event) => {
+                          if (isMenuShortcut(event))
+                            openWorkspaceContext(event, { kind: result.kind, id: result.item.id });
+                        }}
                         class={rowClass}
                         onClick={() => dialog.close()}
                       >
@@ -167,6 +176,13 @@ export function SearchDialog(props: { onClose: () => void }) {
                         data-search-result
                         to="/note/$noteId"
                         params={{ noteId: result.item.id }}
+                        onContextMenu={(event) =>
+                          openWorkspaceContext(event, { kind: result.kind, id: result.item.id })
+                        }
+                        onKeyDown={(event) => {
+                          if (isMenuShortcut(event))
+                            openWorkspaceContext(event, { kind: result.kind, id: result.item.id });
+                        }}
                         class={rowClass}
                         onClick={() => dialog.close()}
                       >

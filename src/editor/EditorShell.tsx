@@ -4,7 +4,7 @@ import { useParams, useNavigate } from '@tanstack/solid-router';
 import { useNotesStore } from '@/store';
 import { Topbar } from '@/app';
 import { folderTrail } from '@/services';
-import { WorkspaceActions } from '@/workspace';
+import { openWorkspaceContext, WorkspaceActions } from '@/workspace';
 import { BlockEditor } from './BlockEditor';
 
 export function EditorShell() {
@@ -30,7 +30,11 @@ export function EditorShell() {
           })),
           { label: note()?.title || t('Untitled') },
         ]}
-        actions={<Show when={note()}>{(item) => <WorkspaceActions item={item()} />}</Show>}
+        actions={
+          <Show when={note()}>
+            {(item) => <WorkspaceActions item={item()} onContextMenu={openWorkspaceContext} />}
+          </Show>
+        }
       />
 
       {/* Content */}

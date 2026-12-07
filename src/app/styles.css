@@ -1,10 +1,6 @@
 @import 'tailwindcss' source('..');
 @plugin 'daisyui';
 
-/*
- * Theme tokens (F6: match the screenshots).
- * Warm off-white sidebar, warm dark-gray text, gold/amber accent.
- */
 @plugin 'daisyui/theme' {
   name: 'notick';
   default: true;
@@ -12,17 +8,17 @@
   color-scheme: light;
 
   --color-base-100: oklch(100% 0 0);
-  --color-base-200: oklch(97.5% 0.002 85);
-  --color-base-300: oklch(92.5% 0.003 85);
-  --color-base-content: oklch(26% 0.01 60);
+  --color-base-200: oklch(97.5% 0 0);
+  --color-base-300: oklch(92.5% 0 0);
+  --color-base-content: oklch(26% 0 0);
 
   --color-primary: oklch(63% 0.14 75);
-  --color-primary-content: oklch(98% 0.01 85);
+  --color-primary-content: oklch(98% 0 0);
   --color-secondary: oklch(55% 0.12 255);
   --color-secondary-content: oklch(98% 0 0);
   --color-accent: oklch(70% 0.12 160);
   --color-accent-content: oklch(98% 0 0);
-  --color-neutral: oklch(26% 0.01 60);
+  --color-neutral: oklch(26% 0 0);
   --color-neutral-content: oklch(98% 0 0);
 
   --radius-box: 0.5rem;
@@ -53,10 +49,39 @@ body {
   field-sizing: content;
   resize: none;
   overflow-wrap: anywhere;
+  overflow: hidden;
 }
 
-.notick-block-body {
+.notick-block-row {
   --notick-block-inset: 0px;
+  --notick-block-control-size: 1.5rem;
+  --notick-first-line: calc(var(--text-base) * var(--text-base--line-height));
+}
+
+.notick-block-row[data-block-type='heading1'] {
+  --notick-first-line: calc(var(--text-3xl) * var(--text-3xl--line-height));
+}
+
+.notick-block-row[data-block-type='heading2'] {
+  --notick-first-line: calc(var(--text-2xl) * var(--text-2xl--line-height));
+}
+
+.notick-block-row[data-block-type='heading3'] {
+  --notick-first-line: calc(var(--text-xl) * var(--text-xl--line-height));
+}
+
+.notick-block-row[data-block-type='heading4'] {
+  --notick-first-line: calc(var(--text-lg) * var(--text-lg--line-height));
+}
+
+.notick-block-control {
+  block-size: var(--notick-block-control-size);
+  margin-block-start: max(
+    0px,
+    calc(
+      var(--notick-block-inset) + (var(--notick-first-line) - var(--notick-block-control-size)) / 2
+    )
+  );
 }
 
 .notick-block-body > .notick-block-input,
@@ -73,18 +98,18 @@ body {
 @plugin 'daisyui/theme' {
   name: 'notick-dark';
   color-scheme: dark;
-  --color-base-100: oklch(21% 0.008 65);
-  --color-base-200: oklch(25% 0.009 65);
-  --color-base-300: oklch(33% 0.01 65);
-  --color-base-content: oklch(94% 0.007 80);
+  --color-base-100: oklch(21% 0 0);
+  --color-base-200: oklch(25% 0 0);
+  --color-base-300: oklch(33% 0 0);
+  --color-base-content: oklch(94% 0 0);
   --color-primary: oklch(78% 0.13 77);
   --color-primary-content: oklch(23% 0.035 70);
   --color-secondary: oklch(78% 0.1 255);
   --color-secondary-content: oklch(23% 0.03 255);
   --color-accent: oklch(76% 0.12 160);
   --color-accent-content: oklch(23% 0.03 160);
-  --color-neutral: oklch(36% 0.01 65);
-  --color-neutral-content: oklch(96% 0.004 80);
+  --color-neutral: oklch(36% 0 0);
+  --color-neutral-content: oklch(96% 0 0);
   --color-info: oklch(78% 0.105 235);
   --color-info-content: oklch(21% 0.02 235);
   --color-success: oklch(76% 0.13 150);
@@ -112,8 +137,9 @@ body {
     min-width: 44px;
   }
 
-  .notick-block-body {
+  .notick-block-row {
     --notick-block-inset: 0.625rem;
+    --notick-block-control-size: 2.75rem;
   }
 
   .notick-checkbox-target {
@@ -128,12 +154,6 @@ body {
 
   #root textarea.notick-note-title {
     font-size: clamp(1.75rem, 7vw, 2.25rem);
-  }
-}
-
-@supports not (field-sizing: content) {
-  .notick-block-input {
-    overflow-y: hidden;
   }
 }
 
@@ -169,7 +189,7 @@ body {
 }
 :root[data-theme='notick-dark'][data-accent] {
   --color-primary: var(--notick-accent-dark);
-  --color-primary-content: oklch(20% 0.015 65);
+  --color-primary-content: oklch(20% 0 0);
 }
 .notick-accent-swatch {
   background: var(--notick-accent-light);

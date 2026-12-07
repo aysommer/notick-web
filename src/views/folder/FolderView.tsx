@@ -1,3 +1,4 @@
+import { isMenuShortcut } from '@/controls/context-menu';
 import { t } from '@/i18n';
 import { For, Show } from 'solid-js';
 import { Link, useNavigate, useParams } from '@tanstack/solid-router';
@@ -5,7 +6,12 @@ import { Topbar } from '@/app';
 import { Icon } from '@/controls/icon';
 import { folderTrail, orderedItems } from '@/services';
 import { useNotesStore } from '@/store';
-import { NewFolderButton, NewNoteButton, WorkspaceActions } from '@/workspace';
+import {
+  NewFolderButton,
+  NewNoteButton,
+  openWorkspaceContext,
+  WorkspaceActions,
+} from '@/workspace';
 
 export function FolderView() {
   const params = useParams({ from: '/folder/$folderId' });
@@ -45,7 +51,7 @@ export function FolderView() {
               <>
                 <NewNoteButton folderId={item().id} />
                 <NewFolderButton parentId={item().id} />
-                <WorkspaceActions item={item()} />
+                <WorkspaceActions item={item()} onContextMenu={openWorkspaceContext} />
               </>
             )}
           </Show>
@@ -68,6 +74,13 @@ export function FolderView() {
                       <Link
                         to="/folder/$folderId"
                         params={{ folderId: item.id }}
+                        onContextMenu={(event) =>
+                          openWorkspaceContext(event, { kind: 'folder', id: item.id })
+                        }
+                        onKeyDown={(event) => {
+                          if (isMenuShortcut(event))
+                            openWorkspaceContext(event, { kind: 'folder', id: item.id });
+                        }}
                         class="flex min-h-11 items-center gap-2 rounded px-3 py-2 text-sm hover:bg-base-200 max-sm:text-base"
                       >
                         <Icon name="folder" class="shrink-0" size={16} />
@@ -82,6 +95,13 @@ export function FolderView() {
                       <Link
                         to="/note/$noteId"
                         params={{ noteId: note.id }}
+                        onContextMenu={(event) =>
+                          openWorkspaceContext(event, { kind: 'note', id: note.id })
+                        }
+                        onKeyDown={(event) => {
+                          if (isMenuShortcut(event))
+                            openWorkspaceContext(event, { kind: 'note', id: note.id });
+                        }}
                         class="flex min-h-11 items-center gap-2 rounded px-3 py-2 text-sm hover:bg-base-200 max-sm:text-base"
                       >
                         <span aria-hidden="true" class="shrink-0">

@@ -1,3 +1,4 @@
+import { isMenuShortcut, openContextMenu } from '@/controls/context-menu';
 import { createSignal, onCleanup, Show } from 'solid-js';
 import { Icon } from '@/controls/icon';
 import { countLabel, t } from '@/i18n';
@@ -97,9 +98,29 @@ export function WorkspaceBackup() {
     }
   }
 
+  function openImport(mode: 'json' | 'markdown') {
+    setError('');
+    setFormat(mode);
+  }
+
+  function openDataMenu(event: MouseEvent | KeyboardEvent) {
+    openContextMenu(event, t('Data'), [
+      { label: t('Export JSON'), icon: 'download', run: () => exportWorkspace() },
+      { label: t('Export Markdown'), icon: 'download', run: () => exportWorkspace('markdown') },
+      { label: t('Import JSON'), icon: 'file-text', run: () => openImport('json') },
+      { label: t('Import Markdown'), icon: 'file-text', run: () => openImport('markdown') },
+    ]);
+  }
+
   return (
     <>
-      <div class="grid w-full min-w-0 grid-cols-2 gap-2 sm:w-auto">
+      <div
+        class="grid w-full min-w-0 grid-cols-2 gap-2 sm:w-auto"
+        onContextMenu={openDataMenu}
+        onKeyDown={(event) => {
+          if (isMenuShortcut(event)) openDataMenu(event);
+        }}
+      >
         <button
           type="button"
           class="btn btn-outline min-w-0 px-2 text-center leading-tight whitespace-normal"
@@ -117,20 +138,14 @@ export function WorkspaceBackup() {
         <button
           type="button"
           class="btn btn-ghost min-w-0 px-2 text-center leading-tight whitespace-normal"
-          onClick={() => {
-            setError('');
-            setFormat('json');
-          }}
+          onClick={() => openImport('json')}
         >
           {t('Import JSON')}
         </button>
         <button
           type="button"
           class="btn btn-ghost min-w-0 px-2 text-center leading-tight whitespace-normal"
-          onClick={() => {
-            setError('');
-            setFormat('markdown');
-          }}
+          onClick={() => openImport('markdown')}
         >
           {t('Import Markdown')}
         </button>
