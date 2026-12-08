@@ -56,7 +56,7 @@ function readHead(data: Record<string, unknown> | undefined): CloudHead | null {
   }
   for (const [key, ref] of Object.entries(manifest)) {
     if (
-      !/^[nft]:.+/s.test(key) ||
+      !/^[nftp]:.+/s.test(key) ||
       !ref ||
       typeof ref !== 'object' ||
       !hashPattern.test(ref.hash) ||
@@ -80,6 +80,9 @@ export async function planWorkspace(workspace: NotickDocument) {
   const records = [
     ...Object.entries(workspace.notes).map(([id, note]) => ['n:' + id, note] as const),
     ...Object.entries(workspace.folders).map(([id, folder]) => ['f:' + id, folder] as const),
+    ...Object.entries(workspace.templates ?? {}).map(
+      ([id, template]) => ['p:' + id, template] as const,
+    ),
     ...(workspace.trash ?? []).map(
       (entry) => [`t:${entry.target.kind}:${entry.target.id}`, entry] as const,
     ),
@@ -149,6 +152,7 @@ export function createCloudRepository(db: Firestore, uid: string) {
       const notes: [string, unknown][] = [];
       const folders: [string, unknown][] = [];
       const trash: unknown[] = [];
+      const templates: [string, unknown][] = [];
       for (let start = 0; start < entries.length; start += 24) {
         const batch = await Promise.all(
           entries.slice(start, start + 24).map(async ([key, ref]) => {
@@ -171,6 +175,7 @@ export function createCloudRepository(db: Firestore, uid: string) {
         for (const [key, entity] of batch) {
           if (key.startsWith('n:')) notes.push([key.slice(2), entity]);
           else if (key.startsWith('f:')) folders.push([key.slice(2), entity]);
+          else if (key.startsWith('p:')) templates.push([key.slice(2), entity]);
           else trash.push(entity);
         }
       }
@@ -179,6 +184,7 @@ export function createCloudRepository(db: Firestore, uid: string) {
         notes: Object.fromEntries(notes),
         folders: Object.fromEntries(folders),
         trash,
+        templates: Object.fromEntries(templates),
       });
       if (!result) throw new Error('Invalid cloud workspace document');
       return result;

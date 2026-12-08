@@ -50,6 +50,11 @@ export interface Note {
   updatedAt: number;
 }
 
+export type PageTemplate = Pick<
+  Note,
+  'id' | 'title' | 'icon' | 'blocks' | 'tags' | 'createdAt' | 'updatedAt'
+>;
+
 export interface Folder {
   id: string;
   name: string;
@@ -74,6 +79,7 @@ export interface NotickDocument {
   notes: Record<string, Note>;
   folders: Record<string, Folder>;
   trash?: TrashEntry[];
+  templates?: Record<string, PageTemplate>;
 }
 
 export const DOCUMENT_VERSION = 1;

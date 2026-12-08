@@ -14,7 +14,13 @@ import {
   type ItemDrop,
 } from '@/services';
 import { useNotesStore, useUiStore } from '@/store';
-import { NewNoteButton, openWorkspaceContext, PageList, useFavoritePages } from '@/workspace';
+import {
+  NewNoteButton,
+  openWorkspaceContext,
+  PageList,
+  TemplatesButton,
+  useFavoritePages,
+} from '@/workspace';
 import { SidebarList } from './SidebarList';
 import type { WorkspaceTarget } from '@/types';
 import { sidebarTree, type SidebarRow, type SidebarNote } from './sidebarRows';
@@ -248,12 +254,17 @@ export function Sidebar() {
       >
         <div class="flex items-center justify-between px-3 pt-2">
           <span class="text-sm font-medium">{t('Workspace')}</span>
-          <NewNoteButton
-            folderId={null}
-            disabled={!hydrated()}
-            iconOnly
-            onCreated={closeOnMobile}
-          />
+          <div class="flex items-center gap-1">
+            <Show when={hydrated()}>
+              <TemplatesButton onCreated={closeOnMobile} />
+            </Show>
+            <NewNoteButton
+              folderId={null}
+              disabled={!hydrated()}
+              iconOnly
+              onCreated={closeOnMobile}
+            />
+          </div>
         </div>
         <Show when={hydrated() && favorites().length}>
           <nav aria-label={t('Favorites')} class="mt-3 max-h-[30%] shrink-0 overflow-y-auto px-2">

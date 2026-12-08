@@ -70,7 +70,11 @@ export function parseBackup(text: string): NotickDocument {
     }
   }
 
-  if (Object.values(doc.notes).some(({ blocks }) => !validBlockTree(blocks))) {
+  if (
+    [...Object.values(doc.notes), ...Object.values(doc.templates ?? {})].some(
+      ({ blocks }) => !validBlockTree(blocks),
+    )
+  ) {
     throw new Error('The backup contains duplicate block IDs or invalid nested blocks.');
   }
 

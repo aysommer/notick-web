@@ -24,6 +24,8 @@ const PATHS: Record<string, string> = {
   smile: 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM8 14c2 3 6 3 8 0M9 10h.01M15 10h.01',
   restore: 'M3 12a9 9 0 1 1 3 7M3 4v8h8',
   link: 'M10 13a4 4 0 0 0 6 0l4-4a4 4 0 0 0-6-6l-2 2m2 6a4 4 0 0 0-6 0l-4 4a4 4 0 0 0 6 6l2-2',
+  copy: 'M8 16H4V3h12v4M8 7h12v14H8z',
+  template: 'M3 4h18v16H3zM3 9h18M8 13h8m-8 3h5',
   settings: 'M4 7h16M4 17h16M8 4v6m8 4v6',
   close: 'M6 6l12 12M18 6 6 18',
   search: 'M21 21l-4.35-4.35M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16z',

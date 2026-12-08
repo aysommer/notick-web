@@ -5,3 +5,4 @@ export { WorkspaceDialog } from './WorkspaceDialog';
 export { openWorkspaceContext, WorkspaceItemContext } from './WorkspaceItemContext';
 export { PageList, useFavoritePages, useRecentPages } from './PageLists';
 export { PageTags, TagDirectory, useWorkspaceTags } from './PageTags';
+export { TemplatesButton } from './TemplatesButton';

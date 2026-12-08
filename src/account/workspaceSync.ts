@@ -40,11 +40,11 @@ export async function exportConflict(conflict: CloudConflict) {
   if (repository === activeRepository) downloadBackup(snapshot);
 }
 
-export async function restoreConflictPages(conflict: CloudConflict) {
+export async function restoreConflictCopies(conflict: CloudConflict) {
   const repository = activeRepository;
   if (!repository) throw new Error('No account workspace');
   const snapshot = await repository.read(conflict);
-  if (repository !== activeRepository) return false;
+  if (repository !== activeRepository) return;
 
   const workspace = getWorkspaceDocument();
   const notes = { ...workspace.notes };
@@ -57,19 +57,36 @@ export async function restoreConflictPages(conflict: CloudConflict) {
         JSON.stringify(Object.hasOwn(notes, note.id) ? notes[note.id] : undefined)
     );
   });
-  if (!recover.length) return false;
+  const templates = { ...workspace.templates };
+  const recoverTemplates = Object.values(snapshot.templates ?? {}).filter((template) => {
+    const id = 'recovered-' + conflict.id + ':' + template.id;
+    return (
+      !Object.hasOwn(templates, id) &&
+      JSON.stringify(template) !==
+        JSON.stringify(Object.hasOwn(templates, template.id) ? templates[template.id] : undefined)
+    );
+  });
+  if (!recover.length && !recoverTemplates.length) return;
   const now = Date.now();
   for (const note of recover) {
     const id = 'recovered-' + conflict.id + ':' + note.id;
     notes[id] = { ...note, id, folderId: null, createdAt: now, updatedAt: now };
   }
-  applyCloudWorkspace({ ...workspace, notes }, getCloudRevision());
-  return true;
+  for (const template of recoverTemplates) {
+    const id = 'recovered-' + conflict.id + ':' + template.id;
+    templates[id] = { ...template, id, createdAt: now, updatedAt: now };
+  }
+  applyCloudWorkspace({ ...workspace, notes, templates }, getCloudRevision());
+  return { pages: recover.length, templates: recoverTemplates.length };
 }
 
 function hasRecords(doc: NotickDocument | null) {
   return Boolean(
-    doc && (Object.keys(doc.notes).length || Object.keys(doc.folders).length || doc.trash?.length),
+    doc &&
+    (Object.keys(doc.notes).length ||
+      Object.keys(doc.folders).length ||
+      Object.keys(doc.templates ?? {}).length ||
+      doc.trash?.length),
   );
 }
 
@@ -92,6 +109,7 @@ function mergeLocalPages(local: NotickDocument, cloud: NotickDocument): NotickDo
   const availableParent = (id: string | null) => (id !== null && ids.has(id) ? id : null);
   return {
     ...cloud,
+    templates: { ...local.templates, ...cloud.templates },
     notes: {
       ...cloud.notes,
       ...Object.fromEntries(
@@ -150,7 +168,12 @@ export function startWorkspaceSync(uid: string, scope: string) {
     try {
       if (localStorage.getItem(marker)) return null;
       const doc = await loadLocalWorkspace();
-      return doc && (Object.keys(doc.notes).length || Object.keys(doc.folders).length) ? doc : null;
+      return doc &&
+        (Object.keys(doc.notes).length ||
+          Object.keys(doc.folders).length ||
+          Object.keys(doc.templates ?? {}).length)
+        ? doc
+        : null;
     } catch {
       return null;
     }
@@ -273,7 +296,8 @@ export function startWorkspaceSync(uid: string, scope: string) {
     if (
       next.notes === previous.notes &&
       next.folders === previous.folders &&
-      next.trash === previous.trash
+      next.trash === previous.trash &&
+      next.templates === previous.templates
     )
       return;
     setSyncState(navigator.onLine ? 'pending' : 'offline');

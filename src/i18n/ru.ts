@@ -1,4 +1,18 @@
 export const russian: Record<string, string> = {
+  'Duplicate page': 'Дублировать страницу',
+  'Copy of {title}': 'Копия «{title}»',
+  'Save as template': 'Сохранить как шаблон',
+  'Template name': 'Название шаблона',
+  'Create from template': 'Создать из шаблона',
+  'Create page': 'Создать страницу',
+  Template: 'Шаблон',
+  'Delete template': 'Удалить шаблон',
+  'Delete the template “{name}”?': 'Удалить шаблон «{name}»?',
+  'On this page': 'На этой странице',
+  'Untitled heading': 'Пустой заголовок',
+  'Copy block link': 'Скопировать ссылку на блок',
+  'Block link copied.': 'Ссылка на блок скопирована.',
+  'Block not found.': 'Блок не найден.',
   'Add block': 'Добавить блок',
   'Move to workspace root': 'Переместить в корень',
   Trash: 'Корзина',
@@ -28,15 +42,17 @@ export const russian: Record<string, string> = {
   'Recover copies': 'Восстановить копии',
   'Recover changed pages as copies or download the complete workspace backup.':
     'Восстановите копии изменённых страниц или скачайте резервную копию всей рабочей области.',
-  'Changed pages will be copied to the workspace root. The current pages will keep their content.':
-    'Копии изменённых страниц появятся в корне рабочей области. Текущие страницы сохранят своё содержимое.',
+  'Changed pages will be copied to the workspace root. Recovered templates will appear in the template picker.':
+    'Копии изменённых страниц появятся в корне рабочей области, а восстановленные шаблоны — в списке шаблонов.',
+  'Recovered copies are available in the workspace and template picker.':
+    'Восстановленные копии доступны в рабочей области и списке шаблонов.',
   'Recovered pages were added at the workspace root.':
     'Восстановленные страницы добавлены в корень рабочей области.',
-  'No new pages to recover.': 'Новых страниц для восстановления нет.',
+  'No new pages or templates to recover.': 'Нет новых страниц или шаблонов для восстановления.',
   'Could not recover pages. Try again online.':
     'Не удалось восстановить страницы. Подключитесь к сети и попробуйте ещё раз.',
-  'Copy pages from this browser to your account. Existing pages in your account keep their content.':
-    'Страницы из этого браузера будут скопированы в аккаунт. Содержимое уже существующих страниц в аккаунте сохранится.',
+  'Copy pages and templates from this browser to your account. Existing items keep their content.':
+    'Скопируйте страницы и шаблоны из этого браузера в аккаунт. Содержимое уже сохранённых страниц и шаблонов сохранится.',
   'Sign in with Google': 'Войти через Google',
   'Sign out': 'Выйти',
   'Allow pop-ups in your browser to sign in.': 'Разрешите всплывающие окна в браузере для входа.',

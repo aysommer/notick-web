@@ -5,7 +5,7 @@ import {
   hasLocalPages,
   importLocalPages,
   retrySync,
-  restoreConflictPages,
+  restoreConflictCopies,
   syncState,
 } from '@/account/workspaceSync';
 import { language, t } from '@/i18n';
@@ -121,11 +121,13 @@ export default function CloudSettings() {
             onClose={() => setRecovery(undefined)}
             onSubmit={async () => {
               try {
-                const restored = await restoreConflictPages(conflict);
+                const restored = await restoreConflictCopies(conflict);
                 setRecoveryMessage(
-                  restored
-                    ? 'Recovered pages were added at the workspace root.'
-                    : 'No new pages to recover.',
+                  restored?.templates
+                    ? 'Recovered copies are available in the workspace and template picker.'
+                    : restored?.pages
+                      ? 'Recovered pages were added at the workspace root.'
+                      : 'No new pages or templates to recover.',
                 );
                 return true;
               } catch {
@@ -136,7 +138,7 @@ export default function CloudSettings() {
           >
             <p>
               {t(
-                'Changed pages will be copied to the workspace root. The current pages will keep their content.',
+                'Changed pages will be copied to the workspace root. Recovered templates will appear in the template picker.',
               )}
             </p>
           </WorkspaceDialog>
@@ -152,7 +154,7 @@ export default function CloudSettings() {
         >
           <p>
             {t(
-              'Copy pages from this browser to your account. Existing pages in your account keep their content.',
+              'Copy pages and templates from this browser to your account. Existing items keep their content.',
             )}
           </p>
         </WorkspaceDialog>

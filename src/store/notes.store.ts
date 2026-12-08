@@ -1,5 +1,13 @@
 import { create } from 'solid-zustand';
-import type { Block, Folder, Note, NotickDocument, TrashEntry, WorkspaceTarget } from '@/types';
+import type {
+  Block,
+  Folder,
+  Note,
+  NotickDocument,
+  PageTemplate,
+  TrashEntry,
+  WorkspaceTarget,
+} from '@/types';
 import { DOCUMENT_VERSION } from '@/types';
 import {
   canCreateFolder,
@@ -24,6 +32,7 @@ interface NotesState {
   notes: Record<string, Note>;
   folders: Record<string, Folder>;
   trash: TrashEntry[];
+  templates: Record<string, PageTemplate>;
   hydrated: boolean;
   loadError: boolean;
   saveError: string | null;
@@ -38,6 +47,10 @@ interface NotesState {
   removeTag: (target: WorkspaceTarget, tag: string) => void;
   changeTag: (tag: string, name?: string) => boolean;
   createNote: (folderId: string | null) => Note | undefined;
+  duplicateNote: (id: string, title: string) => Note | undefined;
+  saveTemplate: (id: string, title: string) => boolean;
+  createFromTemplate: (id: string) => Note | undefined;
+  deleteTemplate: (id: string) => void;
   renameNote: (id: string, title: string) => void;
   updateNoteBlocks: (id: string, blocks: Block[]) => void;
   deleteNote: (id: string) => void;
@@ -82,6 +95,8 @@ export function workspaceIsCurrent(doc: NotickDocument) {
   return (
     doc.notes === state.notes &&
     doc.folders === state.folders &&
+    (doc.templates === state.templates ||
+      (!doc.templates && !Object.keys(state.templates).length)) &&
     (doc.trash === state.trash || (!doc.trash && state.trash.length === 0))
   );
 }
@@ -119,14 +134,43 @@ export async function replaceWorkspace(doc: NotickDocument): Promise<SaveResult>
       notes: doc.notes,
       folders: doc.folders,
       trash: doc.trash ?? [],
+      templates: doc.templates ?? {},
       saveError: null,
     });
   }
   return result;
 }
 
-function workspaceSnapshot({ notes, folders, trash }: NotesState): NotickDocument {
-  return { version: DOCUMENT_VERSION, notes, folders, ...(trash.length ? { trash } : {}) };
+function workspaceSnapshot({ notes, folders, trash, templates }: NotesState): NotickDocument {
+  return {
+    version: DOCUMENT_VERSION,
+    notes,
+    folders,
+    ...(trash.length ? { trash } : {}),
+    ...(Object.keys(templates).length ? { templates } : {}),
+  };
+}
+
+function copyPageContent(source: PageTemplate, title: string): PageTemplate {
+  const blockIds = new Map(source.blocks.map(({ id }) => [id, createId()]));
+  const now = Date.now();
+  return {
+    id: createId(),
+    title,
+    icon: source.icon,
+    tags: source.tags?.slice(),
+    blocks: source.blocks.map((block) => ({
+      ...block,
+      id: blockIds.get(block.id)!,
+      children: block.children?.flatMap((id) => {
+        const child = blockIds.get(id);
+        return child ? [child] : [];
+      }),
+      target: block.target && { ...block.target },
+    })),
+    createdAt: now,
+    updatedAt: now,
+  };
 }
 
 /** Queues a snapshot of the current workspace. */
@@ -142,13 +186,20 @@ export const useNotesStore = create<NotesState>((set, get) => ({
   notes: {},
   folders: {},
   trash: [],
+  templates: {},
   hydrated: false,
   loadError: false,
   saveError: null,
   recoveryDocument: null,
 
   hydrate: (doc) => {
-    set({ notes: doc.notes, folders: doc.folders, trash: doc.trash ?? [], hydrated: true });
+    set({
+      notes: doc.notes,
+      folders: doc.folders,
+      trash: doc.trash ?? [],
+      templates: doc.templates ?? {},
+      hydrated: true,
+    });
   },
 
   toggleFavorite: (target) => {
@@ -193,7 +244,9 @@ export const useNotesStore = create<NotesState>((set, get) => ({
             .find((candidate) => tagKey(candidate) === replacementKey) ?? replacement)
         : replacement;
     const now = Date.now();
-    function transform<T extends WorkspacePage>(pages: Record<string, T>) {
+    function transform<T extends Pick<WorkspacePage, 'tags' | 'updatedAt'>>(
+      pages: Record<string, T>,
+    ) {
       const entries = Object.entries(pages);
       let changed = false;
       const updated = entries.map(([id, page]) => {
@@ -213,6 +266,7 @@ export const useNotesStore = create<NotesState>((set, get) => ({
     }
     const notes = transform(state.notes);
     const folders = transform(state.folders);
+    const templates = transform(state.templates);
     const trash = state.trash.map((entry) => {
       const entryNotes = transform(entry.notes);
       const entryFolders = transform(entry.folders);
@@ -223,9 +277,10 @@ export const useNotesStore = create<NotesState>((set, get) => ({
     if (
       notes !== state.notes ||
       folders !== state.folders ||
+      templates !== state.templates ||
       trash.some((entry, index) => entry !== state.trash[index])
     ) {
-      set({ notes, folders, trash });
+      set({ notes, folders, trash, templates });
       persist(get);
     }
     return true;
@@ -245,6 +300,53 @@ export const useNotesStore = create<NotesState>((set, get) => ({
     set((s) => ({ notes: { ...s.notes, [note.id]: note } }));
     persist(get);
     return note;
+  },
+
+  duplicateNote: (id, title) => {
+    const state = get();
+    if (!Object.hasOwn(state.notes, id)) return;
+    const source = state.notes[id];
+    const note: Note = { ...copyPageContent(source, title), folderId: source.folderId };
+    const items = { notes: { ...state.notes, [note.id]: note }, folders: state.folders };
+    const ordered = dropItems(
+      items,
+      { kind: 'note', id: note.id },
+      {
+        parentId: source.folderId,
+        anchorId: id,
+        after: true,
+      },
+    );
+    set({ notes: ordered?.notes ?? items.notes });
+    persist(get);
+    return note;
+  },
+
+  saveTemplate: (id, title) => {
+    const { notes, templates } = get();
+    if (!Object.hasOwn(notes, id) || !title.trim()) return false;
+    const template = copyPageContent(notes[id], title.trim());
+    set({ templates: { ...templates, [template.id]: template } });
+    persist(get);
+    return true;
+  },
+
+  createFromTemplate: (id) => {
+    const { notes, templates } = get();
+    if (!Object.hasOwn(templates, id)) return;
+    const source = templates[id];
+    const note: Note = { ...copyPageContent(source, source.title), folderId: null };
+    set({ notes: { ...notes, [note.id]: note } });
+    persist(get);
+    return note;
+  },
+
+  deleteTemplate: (id) => {
+    const templates = { ...get().templates };
+    if (!Object.hasOwn(templates, id)) return;
+    delete templates[id];
+    set({ templates });
+    persist(get);
   },
 
   renameNote: (id, title) => {

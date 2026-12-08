@@ -9,7 +9,7 @@ export interface BlockRow {
 
 /** Child IDs determine ownership and sibling order. Unclaimed blocks stay at the root. */
 export function getBlockRows(
-  blocks: Block[],
+  blocks: Pick<Block, 'id' | 'type' | 'children'>[],
   collapsed: ReadonlySet<string> = new Set(),
 ): BlockRow[] {
   const byId = new Map(blocks.map((block) => [block.id, block]));

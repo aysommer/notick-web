@@ -5,6 +5,7 @@ import {
   type Folder,
   type Note,
   type NotickDocument,
+  type PageTemplate,
   type TrashEntry,
 } from '@/types';
 
@@ -51,20 +52,27 @@ function validPageMetadata(page: Record<string, unknown>) {
   );
 }
 
-function isNote(value: unknown, id: string): value is Note {
+function isTemplate(value: unknown, id: string): value is PageTemplate {
   return (
     isRecord(value) &&
     id.length > 0 &&
     value.id === id &&
     validPageMetadata(value) &&
-    (value.order === undefined || Number.isFinite(value.order)) &&
-    isNullableId(value.folderId) &&
     typeof value.title === 'string' &&
     (value.icon === undefined || typeof value.icon === 'string') &&
     Array.isArray(value.blocks) &&
     value.blocks.every(isBlock) &&
     Number.isFinite(value.createdAt) &&
     Number.isFinite(value.updatedAt)
+  );
+}
+
+function isNote(value: unknown, id: string): value is Note {
+  return (
+    isRecord(value) &&
+    (value.order === undefined || Number.isFinite(value.order)) &&
+    isNullableId(value.folderId) &&
+    isTemplate(value, id)
   );
 }
 
@@ -111,6 +119,7 @@ export function normalizeDocument(raw: unknown): NotickDocument | null {
     raw.version !== DOCUMENT_VERSION ||
     !isEntityMap(raw.notes, isNote) ||
     !isEntityMap(raw.folders, isFolder) ||
+    (raw.templates !== undefined && !isEntityMap(raw.templates, isTemplate)) ||
     (raw.trash !== undefined && (!Array.isArray(raw.trash) || !raw.trash.every(isTrashEntry)))
   ) {
     return null;
@@ -134,6 +143,7 @@ export function normalizeDocument(raw: unknown): NotickDocument | null {
     notes: raw.notes,
     folders: raw.folders,
     ...(trash?.length ? { trash } : {}),
+    ...(raw.templates && Object.keys(raw.templates).length ? { templates: raw.templates } : {}),
   };
 }
 

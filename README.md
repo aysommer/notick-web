@@ -103,13 +103,24 @@ account. Add tags under a page's title, manage tag names on Home, or select
 tags in Search to show pages that have all selected tags. Favorites and tags
 are included in workspace backups and cloud sync.
 
+### Page actions and navigation
+
+Use **Duplicate page** to copy a page beside the original. **Save as template**
+captures the current title, icon, tags, and blocks. Open the template picker
+beside **New page** to create a page from a saved template or delete a template.
+
+**On this page** lists the page’s headings, including headings inside collapsed
+blocks. Choose **Copy block link** in a block’s menu to jump straight to that
+block from a URL. Anyone opening the link needs access to the page in their
+workspace.
+
 ## Settings and backups
 
 Use **Settings** to choose English or Russian, a light or dark theme, and one
 of four accent colors. Preferences are saved in the current browser.
 
 Export the workspace as JSON or Markdown. Both formats preserve folders,
-notes, and Trash. The Markdown export includes a readable outline followed by
+notes, templates, and Trash. The Markdown export includes a readable outline followed by
 note content. Keep the metadata comments to reimport it as a workspace. If you
 edit a note’s Markdown section, the import rebuilds that note’s blocks from
 the edited text. A plain Markdown file is imported as a new note at the root.

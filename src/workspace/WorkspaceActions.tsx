@@ -19,6 +19,8 @@ const noteIcons = ['📄', '📌', '📝', '📚', '💡', '✅', '📅', '🎯'
 const actionLabels = {
   favorite: 'Add to favorites',
   rename: 'Rename',
+  duplicate: 'Duplicate page',
+  template: 'Save as template',
   move: 'Move',
   icon: 'Change icon',
   delete: 'Delete',
@@ -27,6 +29,8 @@ const actionLabels = {
 const actionIcons = {
   favorite: 'star',
   rename: 'edit',
+  duplicate: 'copy',
+  template: 'template',
   move: 'move',
   icon: 'smile',
   delete: 'trash',
@@ -36,7 +40,7 @@ export type Action = keyof typeof actionLabels;
 
 export function operations(kind: WorkspaceTarget['kind']) {
   return kind === 'note'
-    ? (['favorite', 'rename', 'move', 'icon', 'link', 'delete'] as const)
+    ? (['favorite', 'rename', 'move', 'icon', 'link', 'duplicate', 'template', 'delete'] as const)
     : (['favorite', 'rename', 'move', 'link', 'delete'] as const);
 }
 
@@ -172,6 +176,12 @@ export function WorkspaceActions(props: {
     if (operation === 'favorite') {
       useNotesStore.getState().toggleFavorite({ kind: kind(), id: props.item.id });
       props.onDone?.();
+    } else if (operation === 'duplicate') {
+      const note = useNotesStore
+        .getState()
+        .duplicateNote(props.item.id, t('Copy of {title}', { title: label() || t('Untitled') }));
+      props.onDone?.();
+      if (note) void navigate({ to: '/note/$noteId', params: { noteId: note.id } });
     } else if (operation === 'link') {
       void copyLink().then((success) => {
         if (!success) setAction(operation);
@@ -189,6 +199,9 @@ export function WorkspaceActions(props: {
     if (operation === 'link') return copyLink();
     const item = props.item;
     const store = useNotesStore.getState();
+    if (operation === 'template') {
+      return store.saveTemplate(item.id, String(data.get('name') ?? ''));
+    }
     if (operation === 'rename') {
       const name = String(data.get('name') ?? '').trim();
       if (!name) return false;
@@ -289,8 +302,8 @@ export function WorkspaceActions(props: {
             title={
               operation === 'icon'
                 ? t('Change page icon')
-                : operation === 'link'
-                  ? t('Copy link')
+                : operation === 'link' || operation === 'template'
+                  ? t(actionLabels[operation])
                   : t(actionLabels[operation] + ' page')
             }
             submitLabel={t(
@@ -309,6 +322,9 @@ export function WorkspaceActions(props: {
             }}
             onSubmit={(data) => submit(operation, data)}
           >
+            <Show when={operation === 'template'}>
+              <NameField label={t('Template name')} value={label() || t('Untitled')} />
+            </Show>
             <Show when={operation === 'rename'}>
               <NameField label={t('Page title')} value={label()} />
             </Show>

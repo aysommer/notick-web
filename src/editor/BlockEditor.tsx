@@ -1,9 +1,10 @@
 import { isMenuShortcut, openContextMenu } from '@/controls/context-menu';
-import { createEffect, createMemo, createSignal, For, Show } from 'solid-js';
+import { createEffect, createMemo, createSignal, For, on, onCleanup, Show } from 'solid-js';
+import { useLocation, useNavigate } from '@tanstack/solid-router';
 import { blockCommands } from '@/blocks';
 import { Icon } from '@/controls/icon';
 import { t } from '@/i18n';
-import { PageTags, WorkspaceLinkPicker } from '@/workspace';
+import { PageTags, WorkspaceDialog, WorkspaceLinkPicker } from '@/workspace';
 import { createId } from '@/services';
 import { useNotesStore } from '@/store';
 import type { Block, BlockType, WorkspaceTarget } from '@/types';
@@ -45,23 +46,54 @@ export function BlockEditor(props: { noteId: string }) {
   const rename = useNotesStore((state) => state.renameNote);
   const saveBlocks = useNotesStore((state) => state.updateNoteBlocks);
   const note = () => notes()[props.noteId];
+  const pageTitle = createMemo(() => note()?.title ?? '');
   const initialBlock = makeBlock();
   const blocks = createMemo(() => (note()?.blocks.length ? note().blocks : [initialBlock]));
-  const byId = createMemo(() => new Map(blocks().map((block) => [block.id, block])));
-  const [collapsed, setCollapsed] = createSignal(new Set<string>());
-  const rows = createMemo(() => getBlockRows(blocks(), collapsed()), undefined, {
-    equals: (previous, next) =>
-      previous.length === next.length &&
-      previous.every((row, index) => {
-        const current = next[index];
-        return (
-          row.id === current.id &&
-          row.parentId === current.parentId &&
-          row.depth === current.depth &&
-          row.number === current.number
-        );
-      }),
+  const structure = createMemo((previous: Pick<Block, 'id' | 'type' | 'children'>[]) => {
+    const current = blocks();
+    if (
+      previous.length === current.length &&
+      previous.every(({ id, type, children }, index) => {
+        const block = current[index];
+        return id === block.id && type === block.type && children === block.children;
+      })
+    )
+      return previous;
+    return current.map(({ id, type, children }) => ({ id, type, children }));
+  }, []);
+  const indexById = createMemo(() => new Map(structure().map(({ id }, index) => [id, index])));
+  const blockById = (id: string) => {
+    const index = indexById().get(id);
+    return index === undefined ? undefined : blocks()[index];
+  };
+  const fullRows = createMemo(() => getBlockRows(structure()));
+  const fullRowById = createMemo(() => new Map(fullRows().map((row) => [row.id, row])));
+  const headings = createMemo(() => {
+    const types = structure();
+    const indices = indexById();
+    return fullRows().flatMap(({ id }) => {
+      const type = types[indices.get(id)!].type;
+      return type.startsWith('heading') ? [{ id, level: Number(type.slice(-1)) }] : [];
+    });
   });
+  const [collapsed, setCollapsed] = createSignal(new Set<string>());
+  const rows = createMemo(
+    () => (collapsed().size ? getBlockRows(structure(), collapsed()) : fullRows()),
+    undefined,
+    {
+      equals: (previous, next) =>
+        previous.length === next.length &&
+        previous.every((row, index) => {
+          const current = next[index];
+          return (
+            row.id === current.id &&
+            row.parentId === current.parentId &&
+            row.depth === current.depth &&
+            row.number === current.number
+          );
+        }),
+    },
+  );
   const rowById = createMemo(() => new Map(rows().map((row) => [row.id, row])));
   const [active, setActive] = createSignal<string | null>(null);
   const [slashDismissed, setSlashDismissed] = createSignal(false);
@@ -76,11 +108,90 @@ export function BlockEditor(props: { noteId: string }) {
   let typing: { id: string; at: number; end: number } | null = null;
   let inputBookmark: Bookmark | null = null;
   let editor: HTMLDivElement;
+  const navigate = useNavigate();
+  const href = useLocation({ select: (location) => location.href });
+  const linkedId = createMemo(() =>
+    new URLSearchParams(new URL(href(), window.location.origin).hash.slice(1)).get('block'),
+  );
+  const findLinkedBlock = createMemo(() => {
+    const id = linkedId();
+    return id !== null && indexById().has(id) ? id : null;
+  });
+  const [highlighted, setHighlighted] = createSignal<string>();
+  const [copied, setCopied] = createSignal(false);
+  const [address, setAddress] = createSignal<string>();
+  let highlightTimer: ReturnType<typeof setTimeout>;
+  let copyTimer: ReturnType<typeof setTimeout>;
+  let scrollFrame = 0;
+  onCleanup(() => {
+    clearTimeout(highlightTimer);
+    clearTimeout(copyTimer);
+    cancelAnimationFrame(scrollFrame);
+  });
+
+  function blockHash(id: string) {
+    return new URLSearchParams({ block: id }).toString();
+  }
+
+  function blockUrl(id: string) {
+    return new URL('#' + blockHash(id), window.location.href).href;
+  }
+
+  async function copyBlockLink(id: string) {
+    const url = blockUrl(id);
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopied(true);
+      clearTimeout(copyTimer);
+      copyTimer = setTimeout(() => setCopied(false), 3500);
+    } catch {
+      setAddress(url);
+    }
+  }
+
+  function rowElement(id: string) {
+    return editor.querySelector<HTMLElement>('[data-block-id="' + CSS.escape(id) + '"]');
+  }
+
+  function reveal(id: string) {
+    if (rowById().has(id)) return;
+    const parents = fullRowById();
+    const next = new Set(collapsed());
+    let parent = parents.get(id)?.parentId ?? null;
+    while (parent !== null) {
+      next.delete(parent);
+      parent = parents.get(parent)?.parentId ?? null;
+    }
+    setCollapsed(next);
+  }
+
+  function showLinkedBlock(id: string) {
+    reveal(id);
+    setHighlighted(id);
+    cancelAnimationFrame(scrollFrame);
+    scrollFrame = requestAnimationFrame(() => {
+      const row = rowElement(id);
+      row?.focus({ preventScroll: true });
+      row?.scrollIntoView({ block: 'center' });
+    });
+    clearTimeout(highlightTimer);
+    highlightTimer = setTimeout(() => setHighlighted(undefined), 2200);
+  }
+
+  createEffect(
+    on(findLinkedBlock, (id) => {
+      if (id !== null) showLinkedBlock(id);
+      else {
+        cancelAnimationFrame(scrollFrame);
+        setHighlighted(undefined);
+      }
+    }),
+  );
 
   const commands = createMemo(() => {
     const id = active();
     if (id !== null && picker() === id) return blockCommands;
-    const block = id === null ? undefined : byId().get(id);
+    const block = id === null ? undefined : blockById(id);
     if (!block || slashDismissed() || !/^\/[^\n]*$/.test(block.text)) return [];
     const query = block.text.slice(1).trim().toLowerCase();
     return blockCommands.filter(
@@ -96,16 +207,9 @@ export function BlockEditor(props: { noteId: string }) {
   }
 
   function focus(bookmark: Bookmark) {
-    if (!rowById().has(bookmark.id)) {
-      const allRows = new Map(getBlockRows(blocks()).map((row) => [row.id, row]));
-      let parent = allRows.get(bookmark.id)?.parentId ?? null;
-      while (parent !== null) {
-        expand(parent);
-        parent = allRows.get(parent)?.parentId ?? null;
-      }
-    }
+    reveal(bookmark.id);
     queueMicrotask(() => {
-      const row = editor.querySelector('[data-block-id="' + CSS.escape(bookmark.id) + '"]');
+      const row = rowElement(bookmark.id);
       const element = row?.querySelector<HTMLElement>('[data-block-input]');
       element?.focus();
       if (element instanceof HTMLTextAreaElement) {
@@ -140,12 +244,12 @@ export function BlockEditor(props: { noteId: string }) {
     saveBlocks(props.noteId, snapshot.blocks);
     setSlashDismissed(true);
     if (snapshot.focus) focus(snapshot.focus);
-    else if (!byId().has(current.id))
+    else if (!indexById().has(current.id))
       editor.querySelector<HTMLElement>('[data-block-input]')?.focus();
   }
 
   function chooseCommand(id: string, type: BlockType, before: Bookmark) {
-    const block = byId().get(id);
+    const block = blockById(id);
     const row = rowById().get(id);
     if (!block || !row) return;
     const insert =
@@ -201,7 +305,7 @@ export function BlockEditor(props: { noteId: string }) {
 
   function onInput(id: string, element: HTMLTextAreaElement) {
     setPicker(undefined);
-    const block = byId().get(id);
+    const block = blockById(id);
     const after = getBookmark(id, element);
     const before = inputBookmark?.id === id ? inputBookmark : after;
     inputBookmark = null;
@@ -213,7 +317,7 @@ export function BlockEditor(props: { noteId: string }) {
 
   function onKeyDown(id: string, event: KeyboardEvent, element: HTMLElement) {
     if (event.isComposing || event.key === 'Process') return;
-    const block = byId().get(id);
+    const block = blockById(id);
     const row = rowById().get(id);
     if (!block || !row) return;
     const before = getBookmark(id, element);
@@ -251,7 +355,7 @@ export function BlockEditor(props: { noteId: string }) {
     let previousIndex = index - 1;
     while (previousIndex >= 0 && visible[previousIndex].parentId !== row.parentId) previousIndex--;
     const sibling = visible[previousIndex];
-    const previous = sibling === undefined ? undefined : byId().get(sibling.id);
+    const previous = sibling === undefined ? undefined : blockById(sibling.id);
     const atStart = before.start === 0 && before.end === 0;
 
     if (event.key === 'Enter' && !event.shiftKey) {
@@ -324,7 +428,7 @@ export function BlockEditor(props: { noteId: string }) {
       const up = event.key === 'ArrowUp';
       const target = visible[index + (up ? -1 : 1)];
       if (!target) return;
-      const targetText = byId().get(target.id)?.text ?? '';
+      const targetText = blockById(target.id)?.text ?? '';
       const offset = up ? targetText.length : 0;
       const move = () => focus({ id: target.id, start: offset, end: offset });
       const singleLine =
@@ -389,7 +493,7 @@ export function BlockEditor(props: { noteId: string }) {
     const target = siblingOf(id, action === 'down');
     if (!target) return;
     if (action === 'indent') {
-      const parent = byId().get(target.id);
+      const parent = blockById(target.id);
       if (!parent || parent.type === 'divider') return;
       expand(parent.id);
       commit(moveUnder(blocks(), source, parent), before, before);
@@ -424,7 +528,7 @@ export function BlockEditor(props: { noteId: string }) {
       {
         label: t('Indent'),
         icon: 'indent',
-        disabled: !previous || byId().get(previous.id)?.type === 'divider',
+        disabled: !previous || blockById(previous.id)?.type === 'divider',
         run: () => runBlockAction(id, 'indent'),
       },
       {
@@ -432,6 +536,12 @@ export function BlockEditor(props: { noteId: string }) {
         icon: 'outdent',
         disabled: rowById().get(id)?.parentId === null,
         run: () => runBlockAction(id, 'outdent'),
+      },
+      {
+        label: t('Copy block link'),
+        icon: 'copy',
+        disabled: !note()?.blocks.length,
+        run: () => void copyBlockLink(id),
       },
       {
         label: t('Insert link'),
@@ -473,7 +583,7 @@ export function BlockEditor(props: { noteId: string }) {
         ref={(element) => {
           const fit = textareaSize(element);
           createEffect(() => {
-            const title = note()?.title ?? '';
+            const title = pageTitle();
             if (element.value !== title) element.value = title;
             fit();
           });
@@ -497,15 +607,56 @@ export function BlockEditor(props: { noteId: string }) {
         }}
       />
       <PageTags target={{ kind: 'note', id: props.noteId }} class="mb-5" />
+      <Show when={headings().length}>
+        <details
+          class="mb-5 w-fit max-w-full rounded-lg bg-(--notick-shell) px-3 py-1"
+          open={window.matchMedia('(min-width: 640px)').matches}
+        >
+          <summary class="cursor-pointer rounded py-1 text-sm font-medium">
+            {t('On this page')}
+          </summary>
+          <nav aria-label={t('On this page')} class="max-h-44 overflow-y-auto py-1">
+            <For each={headings()}>
+              {({ id, level }) => (
+                <a
+                  class="block truncate rounded px-2 py-1 text-sm hover:bg-(--notick-selection)"
+                  style={{ 'padding-inline-start': 8 + (level - 1) * 12 + 'px' }}
+                  href={'#' + blockHash(id)}
+                  onClick={(event) => {
+                    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                    event.preventDefault();
+                    if (linkedId() === id) showLinkedBlock(id);
+                    else
+                      void navigate({
+                        hash: blockHash(id),
+                        resetScroll: false,
+                        hashScrollIntoView: false,
+                      });
+                  }}
+                >
+                  {blockById(id)?.text.trim() || t('Untitled heading')}
+                </a>
+              )}
+            </For>
+          </nav>
+        </details>
+      </Show>
+      <Show when={linkedId() !== null && findLinkedBlock() === null}>
+        <p role="status" class="mb-3 text-sm text-base-content/65">
+          {t('Block not found.')}
+        </p>
+      </Show>
       <For each={rows().map(({ id }) => id)}>
         {(id) => {
-          const block = createMemo(() => byId().get(id)!);
+          const block = createMemo(() => blockById(id)!);
           const row = () => rowById().get(id)!;
           return (
             <div
               data-block-id={id}
               data-block-type={block().type}
-              class="notick-block-row relative"
+              tabIndex={-1}
+              class="notick-block-row relative rounded"
+              classList={{ 'bg-(--notick-selection)': highlighted() === id }}
               style={{ 'padding-inline-start': `min(${row().depth * 24}px, 40%)` }}
               onContextMenu={(event) => openBlockContext(event, id)}
               onKeyDown={(event) => {
@@ -664,6 +815,32 @@ export function BlockEditor(props: { noteId: string }) {
           );
         }}
       </For>
+      <Show when={copied()}>
+        <span role="status" class="toast toast-end z-40">
+          <span class="alert alert-success">{t('Block link copied.')}</span>
+        </span>
+      </Show>
+      <Show when={address()} keyed>
+        {(url) => (
+          <WorkspaceDialog
+            title={t('Copy block link')}
+            submitLabel={t('Done')}
+            onClose={() => setAddress(undefined)}
+            onSubmit={() => true}
+          >
+            <label class="flex flex-col gap-2 text-sm">
+              {t('Link address')}
+              <input
+                class="input w-full"
+                value={url}
+                readOnly
+                autofocus
+                onFocus={(event) => event.currentTarget.select()}
+              />
+            </label>
+          </WorkspaceDialog>
+        )}
+      </Show>
       <Show when={linkRequest()} keyed>
         {(request) => (
           <WorkspaceLinkPicker
