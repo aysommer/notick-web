@@ -29,6 +29,8 @@ import { downloadBackup } from '@/services';
 import { clearRecovery, flushStorage, useNotesStore, useUiStore } from '@/store';
 
 function AppShell() {
+  const hydrated = useNotesStore((s) => s.hydrated);
+  const loadError = useNotesStore((s) => s.loadError);
   const saveError = useNotesStore((s) => s.saveError);
   const recovery = useNotesStore((s) => s.recoveryDocument);
 
@@ -41,6 +43,7 @@ function AppShell() {
   createEffect(
     on(
       () => {
+        if (!hydrated()) return;
         const { noteId, folderId } = params();
         if (noteId && Object.hasOwn(notes(), noteId)) return 'note:' + noteId;
         if (folderId && Object.hasOwn(folders(), folderId)) return 'folder:' + folderId;
@@ -63,59 +66,95 @@ function AppShell() {
   return (
     <div class="flex h-dvh w-full flex-col overflow-hidden bg-[var(--notick-shell)] text-base-content">
       <AppHeader />
-      <WorkspaceItemContext />
-      <ContextMenuHost />
+      <Show when={hydrated()}>
+        <WorkspaceItemContext />
+        <ContextMenuHost />
+      </Show>
       <div class="relative flex min-h-0 flex-1 overflow-hidden">
         <Sidebar />
         <main
           class="relative flex h-full min-w-0 flex-1 flex-col overflow-hidden bg-base-100"
           inert={compact() && sidebarOpen()}
+          aria-busy={!hydrated() && !loadError()}
         >
-          <Show when={saveError()}>
-            {(message) => (
-              <div class="alert alert-warning shrink-0">
-                <p role="alert">{t(message())}</p>
-                <button type="button" class="btn btn-sm" onClick={() => void flushStorage()}>
-                  {t('Retry save')}
-                </button>
-              </div>
-            )}
+          <Show
+            when={hydrated()}
+            fallback={
+              <Show when={loadError()}>
+                <section class="p-6">
+                  <p role="alert">
+                    {t(
+                      'Could not load your pages. Browser storage may be unavailable, or the document may be invalid or from a newer version.',
+                    )}
+                  </p>
+                  <button
+                    type="button"
+                    class="btn btn-sm mt-3"
+                    onClick={() => window.location.reload()}
+                  >
+                    {t('Reload')}
+                  </button>
+                </section>
+              </Show>
+            }
+          >
+            <Show when={saveError()}>
+              {(message) => (
+                <div class="alert alert-warning shrink-0">
+                  <p role="alert">{t(message())}</p>
+                  <button type="button" class="btn btn-sm" onClick={() => void flushStorage()}>
+                    {t('Retry save')}
+                  </button>
+                </div>
+              )}
+            </Show>
+            <Show when={recovery()}>
+              {(doc) => (
+                <div class="alert alert-warning shrink-0">
+                  <p role="alert">
+                    {t('This tab has unsaved edits from an older workspace revision.')}
+                  </p>
+                  <button
+                    type="button"
+                    class="btn btn-sm"
+                    onClick={() => {
+                      downloadBackup(doc());
+                      clearRecovery();
+                    }}
+                  >
+                    {t('Download recovery JSON')}
+                  </button>
+                </div>
+              )}
+            </Show>
+            <Outlet />
           </Show>
-          <Show when={recovery()}>
-            {(doc) => (
-              <div class="alert alert-warning shrink-0">
-                <p role="alert">
-                  {t('This tab has unsaved edits from an older workspace revision.')}
-                </p>
-                <button
-                  type="button"
-                  class="btn btn-sm"
-                  onClick={() => {
-                    downloadBackup(doc());
-                    clearRecovery();
-                  }}
-                >
-                  {t('Download recovery JSON')}
-                </button>
-              </div>
-            )}
-          </Show>
-          <Outlet />
         </main>
       </div>
     </div>
   );
 }
 
-/** Placeholder shown while a lazy route chunk loads. */
+/** Show a placeholder only if the editor module takes time to load. */
 function RouteSkeleton() {
+  const [visible, setVisible] = createSignal(false);
+
+  onMount(() => {
+    const timer = window.setTimeout(() => setVisible(true), 180);
+    onCleanup(() => window.clearTimeout(timer));
+  });
+
   return (
-    <div class="flex h-full flex-col gap-3 p-6" aria-busy="true">
-      <div class="skeleton h-6 w-48" />
-      <div class="skeleton h-4 w-full max-w-xl" />
-      <div class="skeleton h-4 w-full max-w-md" />
-      <div class="skeleton h-4 w-2/3 max-w-sm" />
-    </div>
+    <Show when={visible()}>
+      <div class="flex flex-1 flex-col" aria-busy="true">
+        <div class="min-h-11 shrink-0" />
+        <div class="notick-editor mx-auto flex w-full max-w-3xl flex-col gap-3 py-5 pe-3 sm:py-10 sm:pe-6">
+          <div class="skeleton h-8 w-40 max-w-full sm:h-10 sm:w-48" />
+          <div class="skeleton mt-8 h-4 w-4/5" />
+          <div class="skeleton h-4 w-3/5" />
+        </div>
+      </div>
+    </Show>
   );
 }
 

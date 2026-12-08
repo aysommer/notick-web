@@ -43,12 +43,9 @@ export default function Trash() {
 
   return (
     <div class="min-h-0 flex-1 overflow-y-auto">
-      <section
-        class="mx-auto max-w-2xl space-y-4 px-5 py-6 sm:px-8 sm:py-10"
-        onContextMenu={trashMenu}
-      >
-        <header class="flex flex-wrap items-center justify-between gap-3">
-          <h1 class="text-2xl font-semibold">{t('Trash')}</h1>
+      <section class="notick-workspace-view space-y-6" onContextMenu={trashMenu}>
+        <header class="flex min-h-11 flex-wrap items-center justify-between gap-3">
+          <h1 class="text-3xl font-semibold">{t('Trash')}</h1>
           <Show when={trash().length}>
             <button
               type="button"

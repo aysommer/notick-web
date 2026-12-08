@@ -1,6 +1,5 @@
-import { t } from '@/i18n';
 import { firebaseConfig } from '@/account/firebaseConfig';
-import { createSignal, onCleanup, onMount, Show } from 'solid-js';
+import { onCleanup, onMount } from 'solid-js';
 import { RouterProvider } from '@tanstack/solid-router';
 import { router } from '@/routes/router';
 import {
@@ -14,9 +13,6 @@ import { createEmptyDocument, createSeedDocument } from '@/services';
 
 export function App() {
   const hydrate = useNotesStore((s) => s.hydrate);
-
-  const hydrated = useNotesStore((s) => s.hydrated);
-  const [loadError, setLoadError] = createSignal(false);
 
   let cancelled = false;
   let stopAuth: (() => void) | undefined;
@@ -60,7 +56,7 @@ export function App() {
     } catch (error) {
       if (cancelled) return;
       console.warn('notick: failed to load document', error);
-      setLoadError(true);
+      useNotesStore.setState({ loadError: true });
     }
   });
 
@@ -77,25 +73,5 @@ export function App() {
     document.removeEventListener('visibilitychange', onVisibilityChange);
   });
 
-  return (
-    <Show
-      when={hydrated()}
-      fallback={
-        <main class="p-6">
-          <Show when={loadError()} fallback={<p role="status">{t('Loading pages…')}</p>}>
-            <p role="alert">
-              {t(
-                'Could not load your pages. Browser storage may be unavailable, or the document may be invalid or from a newer version.',
-              )}
-            </p>
-            <button type="button" class="btn btn-sm mt-3" onClick={() => window.location.reload()}>
-              {t('Reload')}
-            </button>
-          </Show>
-        </main>
-      }
-    >
-      <RouterProvider router={router} />
-    </Show>
-  );
+  return <RouterProvider router={router} />;
 }

@@ -2,13 +2,14 @@ import { lazy, onCleanup, onMount, Show, Suspense } from 'solid-js';
 import { Link } from '@tanstack/solid-router';
 import { Icon } from '@/controls/icon';
 import { t } from '@/i18n';
-import { useUiStore } from '@/store';
+import { useNotesStore, useUiStore } from '@/store';
 
 const SearchDialog = lazy(() =>
   import('@/search').then(({ SearchDialog }) => ({ default: SearchDialog })),
 );
 
 export function AppHeader() {
+  const hydrated = useNotesStore((state) => state.hydrated);
   const search = useUiStore((state) => state.search);
   const openSearch = useUiStore((state) => state.openSearch);
   const closeSearch = useUiStore((state) => state.closeSearch);
@@ -24,7 +25,7 @@ export function AppHeader() {
     if (event.key === 'Escape') closeMobileSidebar();
     if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === 'k') {
       event.preventDefault();
-      openSearch();
+      if (hydrated()) openSearch();
     }
   }
 
@@ -54,6 +55,7 @@ export function AppHeader() {
           aria-label={t('Search')}
           title={t('Search')}
           aria-keyshortcuts="Control+k Meta+k"
+          disabled={!hydrated()}
           onClick={() => openSearch()}
         >
           <Icon name="search" size={18} />
@@ -68,7 +70,7 @@ export function AppHeader() {
           <Icon name="settings" size={19} />
         </Link>
       </div>
-      <Show when={search()} keyed>
+      <Show when={hydrated() && search()} keyed>
         {(request) => (
           <Suspense>
             <SearchDialog initialTag={request.tag} onClose={closeSearch} />

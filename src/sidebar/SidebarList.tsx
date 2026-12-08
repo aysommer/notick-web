@@ -9,7 +9,7 @@ const rowKey = (row: SidebarRow) => row.kind + ':' + row.item.id;
 
 export function SidebarList(props: {
   rows: SidebarRow[];
-  emptyMessage: string;
+  emptyMessage?: string;
   onScroll?: () => void;
   children: (row: SidebarRow) => JSX.Element;
 }) {
@@ -109,7 +109,11 @@ export function SidebarList(props: {
     >
       <Show
         when={props.rows.length}
-        fallback={<p class="px-2 py-2 text-sm text-base-content/60">{props.emptyMessage}</p>}
+        fallback={
+          <Show when={props.emptyMessage}>
+            <p class="px-2 py-2 text-sm text-base-content/60">{props.emptyMessage}</p>
+          </Show>
+        }
       >
         <Show
           when={props.rows.length > VIRTUALIZE_AT}

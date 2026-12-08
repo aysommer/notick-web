@@ -183,7 +183,6 @@ export const russian: Record<string, string> = {
     'В файле есть отсутствующие или циклические ссылки на страницы.',
   'Could not save this backup. Your current pages are unchanged.':
     'Не удалось сохранить резервную копию. Текущие страницы сохранены.',
-  'Loading pages…': 'Загружаем страницы…',
   'Could not load your pages. Browser storage may be unavailable, or the document may be invalid or from a newer version.':
     'Не удалось загрузить страницы. Возможно, хранилище недоступно, документ повреждён или создан в более новой версии приложения.',
   'Pages changed in another tab. Changes in this tab have not been saved.':

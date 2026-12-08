@@ -27,6 +27,67 @@ const folderFixture: NotickDocument = {
   },
 };
 
+test('shows the same workspace shell before and after stored pages load', async ({ page }) => {
+  await page.addInitScript((doc) => {
+    localStorage.setItem('notick:doc:v1', JSON.stringify(doc));
+    const release = new Promise<void>((resolve) => {
+      window.addEventListener('release-notick-storage', () => resolve(), { once: true });
+    });
+    const nativeOpen = IDBFactory.prototype.open;
+    const setSuccess = Object.getOwnPropertyDescriptor(IDBRequest.prototype, 'onsuccess')!.set!;
+    IDBFactory.prototype.open = function (name, version) {
+      const request = nativeOpen.call(this, name, version);
+      if (name === 'notick') {
+        Object.defineProperty(request, 'onsuccess', {
+          set(callback: (event: Event) => void) {
+            setSuccess.call(
+              request,
+              (event: Event) => void release.then(() => callback.call(request, event)),
+            );
+          },
+        });
+      }
+      return request;
+    };
+  }, folderFixture);
+
+  await page.goto('/note/origin');
+  const main = page.getByRole('main');
+  const banner = page.getByRole('banner');
+  const sidebar = page.getByRole('navigation', { name: 'Workspace' });
+  await expect(banner.getByRole('link', { name: 'notick' })).toBeVisible();
+  await expect(sidebar).toBeVisible();
+  await expect(banner.getByRole('button', { name: 'Search', exact: true })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'New page' })).toBeDisabled();
+  await expect(main).toHaveAttribute('aria-busy', 'true');
+  await expect(main.getByText('Loading pages…')).toHaveCount(0);
+  await expect(sidebar.getByText('No pages yet.')).toHaveCount(0);
+  await expect(sidebar.getByRole('link')).toHaveCount(0);
+
+  const firstBanner = await banner.elementHandle();
+  await page.evaluate(() => window.dispatchEvent(new Event('release-notick-storage')));
+  await expect(main.getByRole('textbox', { name: 'Page title' })).toHaveValue('Source note');
+  await expect(banner.getByRole('button', { name: 'Search', exact: true })).toBeEnabled();
+  expect(await firstBanner?.evaluate((element) => element.isConnected)).toBe(true);
+});
+
+test('aligns Home and Trash headings on desktop and mobile', async ({ page }) => {
+  for (const width of [1100, 390]) {
+    await page.setViewportSize({ width, height: 750 });
+    await page.goto('/');
+    const home = page.getByRole('heading', { name: 'Home', exact: true });
+    await expect(home).toBeVisible();
+    const homeBox = await home.boundingBox();
+    await page.goto('/trash');
+    const trash = page.getByRole('heading', { name: 'Trash', exact: true });
+    await expect(trash).toBeVisible();
+    const trashBox = await trash.boundingBox();
+    expect(trashBox?.x).toBe(homeBox?.x);
+    expect(trashBox?.y).toBe(homeBox?.y);
+    expect(trashBox?.height).toBe(homeBox?.height);
+  }
+});
+
 test('preserves the legacy hierarchy depth limit when moving a subtree', async ({ page }) => {
   const folders = { ...folderFixture.folders };
   let parentId = null as string | null;

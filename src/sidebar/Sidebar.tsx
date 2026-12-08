@@ -24,6 +24,7 @@ const AccountMenu = lazy(() => import('@/account/AccountMenu'));
 const rowClass = 'flex h-full min-w-0 flex-1 items-center gap-2 rounded-lg px-1 text-left text-sm';
 
 export function Sidebar() {
+  const hydrated = useNotesStore((state) => state.hydrated);
   const favorites = useFavoritePages();
   const params = useParams({ strict: false });
   const sidebarOpen = useUiStore((state) => state.sidebarOpen);
@@ -118,7 +119,9 @@ export function Sidebar() {
       if (id && Object.hasOwn(locations(), id)) expandTrail(locations()[id].parentId);
     }),
   );
-  const rows = createMemo(() => sidebarTree(folders(), sidebarNotes(), expanded()));
+  const rows = createMemo(() =>
+    hydrated() ? sidebarTree(folders(), sidebarNotes(), expanded()) : [],
+  );
 
   function toggleFolder(id: string) {
     setExpanded((current) => {
@@ -245,9 +248,14 @@ export function Sidebar() {
       >
         <div class="flex items-center justify-between px-3 pt-2">
           <span class="text-sm font-medium">{t('Workspace')}</span>
-          <NewNoteButton folderId={null} disabled={false} iconOnly onCreated={closeOnMobile} />
+          <NewNoteButton
+            folderId={null}
+            disabled={!hydrated()}
+            iconOnly
+            onCreated={closeOnMobile}
+          />
         </div>
-        <Show when={favorites().length}>
+        <Show when={hydrated() && favorites().length}>
           <nav aria-label={t('Favorites')} class="mt-3 max-h-[30%] shrink-0 overflow-y-auto px-2">
             <h2 class="px-2 py-1 text-xs font-medium text-base-content/65">{t('Favorites')}</h2>
             <PageList
@@ -260,7 +268,7 @@ export function Sidebar() {
         </Show>
         <SidebarList
           rows={rows()}
-          emptyMessage={t('No pages yet.')}
+          emptyMessage={hydrated() ? t('No pages yet.') : undefined}
           onScroll={() => setPageDetails(undefined)}
         >
           {(row) => {
@@ -407,7 +415,13 @@ export function Sidebar() {
           }}
         </SidebarList>
         <Show
-          when={sidebarOpen() && !dragged() && pageDetails()?.anchor.isConnected && detailDate()}
+          when={
+            hydrated() &&
+            sidebarOpen() &&
+            !dragged() &&
+            pageDetails()?.anchor.isConnected &&
+            detailDate()
+          }
         >
           {(date) => {
             const rect = () => pageDetails()!.anchor.getBoundingClientRect();
@@ -436,7 +450,7 @@ export function Sidebar() {
             );
           }}
         </Show>
-        <Show when={dragged()}>
+        <Show when={hydrated() && dragged()}>
           <div
             data-item-drop="root"
             class="mx-3 mb-2 rounded border border-dashed border-base-content/40 p-2 text-center text-sm"
@@ -448,7 +462,7 @@ export function Sidebar() {
           </div>
         </Show>
         <div class="flex items-center justify-end gap-1 px-3 py-2">
-          <Show when={firebaseConfig}>
+          <Show when={hydrated() && firebaseConfig}>
             <Suspense>
               <AccountMenu onSettings={closeOnMobile} />
             </Suspense>

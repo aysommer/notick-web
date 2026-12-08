@@ -25,6 +25,7 @@ interface NotesState {
   folders: Record<string, Folder>;
   trash: TrashEntry[];
   hydrated: boolean;
+  loadError: boolean;
   saveError: string | null;
   recoveryDocument: NotickDocument | null;
 
@@ -142,6 +143,7 @@ export const useNotesStore = create<NotesState>((set, get) => ({
   folders: {},
   trash: [],
   hydrated: false,
+  loadError: false,
   saveError: null,
   recoveryDocument: null,
 
