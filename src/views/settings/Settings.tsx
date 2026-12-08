@@ -1,5 +1,9 @@
+import { lazy, Show, Suspense } from 'solid-js';
 import { language, setLanguage, setTheme, t, theme, type Language, type Theme } from '@/i18n';
 import { WorkspaceBackup } from '@/workspace';
+import { firebaseConfig } from './firebaseConfig';
+
+const AccountSettings = lazy(() => import('./AccountSettings'));
 
 export default function Settings() {
   return (
@@ -29,6 +33,11 @@ export default function Settings() {
               <option value="dark">{t('Dark')}</option>
             </select>
           </label>
+          <Show when={firebaseConfig}>
+            <Suspense>
+              <AccountSettings />
+            </Suspense>
+          </Show>
           <section class="flex flex-col items-start gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
             <h2 class="font-medium">{t('Data')}</h2>
             <WorkspaceBackup />

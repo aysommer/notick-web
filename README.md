@@ -26,6 +26,18 @@ npm run lint       # eslint
 npm run format     # prettier --write
 ```
 
+## Google sign-in
+
+Register a web app in Firebase and enable the Google provider under Firebase
+Authentication. Copy `.env.example` to `.env.local` and fill in the
+`VITE_FIREBASE_*` entries from the web app configuration. For Vercel, add the
+same entries to the Production environment and create a new build.
+
+In Firebase Authentication, add the app's hostname to Authorized domains.
+Add `localhost` for local development if it is missing. In Notick, open
+**Settings → Account** to sign in or out. Without Firebase configuration,
+the Account section is hidden.
+
 ## Project structure
 
 Each feature lives in its own folder and exposes its public API through `index.ts`:

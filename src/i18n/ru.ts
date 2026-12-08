@@ -15,6 +15,16 @@ export const russian: Record<string, string> = {
   Workspace: 'Рабочая область',
   Breadcrumb: 'Путь',
   'Workspace home': 'На главную',
+  Account: 'Аккаунт',
+  'Sign in with Google': 'Войти через Google',
+  'Sign out': 'Выйти',
+  'Allow pop-ups in your browser to sign in.': 'Разрешите всплывающие окна в браузере для входа.',
+  'This domain is not authorized for Google sign-in in Firebase.':
+    'Этот домен нужно добавить в разрешённые домены Firebase Authentication.',
+  'Google sign-in is disabled in Firebase Authentication.':
+    'Вход через Google выключен в Firebase Authentication.',
+  'Could not sign in. Try again.': 'Не удалось войти. Попробуйте ещё раз.',
+  'Could not sign out. Try again.': 'Не удалось выйти. Попробуйте ещё раз.',
   Settings: 'Настройки',
   Language: 'Язык',
   Appearance: 'Оформление',
