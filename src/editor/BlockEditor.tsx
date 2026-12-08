@@ -5,7 +5,7 @@ import { blockCommands } from '@/blocks';
 import { Icon } from '@/controls/icon';
 import { t } from '@/i18n';
 import { PageTags, WorkspaceDialog, WorkspaceLinkPicker } from '@/workspace';
-import { createId } from '@/services';
+import { createId, isDeferredBody } from '@/services';
 import { useNotesStore } from '@/store';
 import type { Block, BlockType, WorkspaceTarget } from '@/types';
 import { BlockInput } from './BlockInput';
@@ -41,14 +41,18 @@ function getBookmark(id: string, element: HTMLElement): Bookmark {
     : { id, start: 0, end: 0 };
 }
 
-export function BlockEditor(props: { noteId: string }) {
+export function BlockEditor(props: { noteId: string; initialBlocks?: Block[] }) {
   const notes = useNotesStore((state) => state.notes);
   const rename = useNotesStore((state) => state.renameNote);
   const saveBlocks = useNotesStore((state) => state.updateNoteBlocks);
   const note = () => notes()[props.noteId];
   const pageTitle = createMemo(() => note()?.title ?? '');
   const initialBlock = makeBlock();
-  const blocks = createMemo(() => (note()?.blocks.length ? note().blocks : [initialBlock]));
+  const currentBlocks = createMemo(() => {
+    const blocks = note()?.blocks;
+    return blocks && isDeferredBody(blocks) ? props.initialBlocks : blocks;
+  });
+  const blocks = createMemo(() => (currentBlocks()?.length ? currentBlocks()! : [initialBlock]));
   const structure = createMemo((previous: Pick<Block, 'id' | 'type' | 'children'>[]) => {
     const current = blocks();
     if (
@@ -540,7 +544,7 @@ export function BlockEditor(props: { noteId: string }) {
       {
         label: t('Copy block link'),
         icon: 'copy',
-        disabled: !note()?.blocks.length,
+        disabled: !currentBlocks()?.length,
         run: () => void copyBlockLink(id),
       },
       {

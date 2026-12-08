@@ -13,7 +13,7 @@ import { auth } from '@/account/session';
 const CloudSettings = lazy(() => import('./CloudSettings'));
 
 export default function AccountSettings() {
-  const [user, setUser] = createSignal<User | null>(null);
+  const [user, setUser] = createSignal<User | null>(auth?.currentUser ?? null);
   const [loading, setLoading] = createSignal(true);
   const [busy, setBusy] = createSignal(false);
   const [error, setError] = createSignal('');

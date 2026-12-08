@@ -17,3 +17,11 @@ export { dropItems, orderedItems, trashItem, type ItemDrop } from './workspaceIt
 export { downloadMarkdown, parseMarkdown } from './markdown';
 
 export { collectTags, getWorkspacePage, tagKey, type WorkspacePage } from './pageMetadata';
+export {
+  isDeferredBody,
+  loadPageBlocks,
+  materializeDocument,
+  materializePage,
+  materializePages,
+  type PageVersion,
+} from './workspaceDatabase';

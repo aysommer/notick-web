@@ -1,3 +1,4 @@
+import { downloadBackup, materializeDocument } from '@/services';
 import { createSignal } from 'solid-js';
 import { FirebaseError } from 'firebase/app';
 import {
@@ -5,11 +6,11 @@ import {
   flushStorage,
   getCloudRevision,
   getWorkspaceDocument,
+  isCloudClean,
   loadLocalWorkspace,
   useNotesStore,
   workspaceIsCurrent,
 } from '@/store';
-import { downloadBackup } from '@/services';
 import type { NotickDocument } from '@/types';
 import {
   createCloudRepository,
@@ -47,6 +48,8 @@ export async function restoreConflictCopies(conflict: CloudConflict) {
   if (repository !== activeRepository) return;
 
   const workspace = getWorkspaceDocument();
+  const loaded = await materializeDocument(workspace);
+  if (repository !== activeRepository || !workspaceIsCurrent(workspace)) return;
   const notes = { ...workspace.notes };
   const recover = Object.values(snapshot.notes).filter((note) => {
     const id = 'recovered-' + conflict.id + ':' + note.id;
@@ -54,7 +57,7 @@ export async function restoreConflictCopies(conflict: CloudConflict) {
       !Object.hasOwn(notes, id) &&
       !workspace.trash?.some((entry) => Object.hasOwn(entry.notes, id)) &&
       JSON.stringify(note) !==
-        JSON.stringify(Object.hasOwn(notes, note.id) ? notes[note.id] : undefined)
+        JSON.stringify(Object.hasOwn(loaded.notes, note.id) ? loaded.notes[note.id] : undefined)
     );
   });
   const templates = { ...workspace.templates };
@@ -145,6 +148,7 @@ export function startWorkspaceSync(uid: string, scope: string) {
   let running = false;
   let scheduled = false;
   let importPending = false;
+  let copyingLocal = false;
   let localCandidate: NotickDocument | null = null;
   let localCandidateLoaded = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -212,36 +216,44 @@ export function startWorkspaceSync(uid: string, scope: string) {
       }
       const local = getWorkspaceDocument();
       const base = getCloudRevision();
-      const plan = await planWorkspace(local);
+      const clean = isCloudClean();
       const head = await repository.head();
       const remote = head?.revision ?? null;
       const isCurrent = () => active() && workspaceIsCurrent(local);
       if (!isCurrent()) return;
 
-      if (plan.revision === remote || (!remote && !hasRecords(local))) {
-        if (base !== remote) applyCloudWorkspace(local, remote);
-      } else if (base === remote) {
-        if (!(await repository.publish(plan, head, isCurrent))) {
-          scheduled = true;
-          return;
-        }
-        // New edits made during the final commit belong on top of the published revision.
-        if (!active()) return;
-        applyCloudWorkspace(getWorkspaceDocument(), plan.revision);
-      } else if (head) {
-        const remoteWorkspace = await repository.read(head, plan);
+      if (clean && head && remote !== base) {
+        const remoteWorkspace = await repository.read(head);
         if (!isCurrent()) return;
-        const locallyChanged = plan.revision !== base && (base !== null || hasRecords(local));
-        if (locallyChanged && !(await repository.archive(plan, head, isCurrent))) {
-          scheduled = true;
-          return;
-        }
+        applyCloudWorkspace(remoteWorkspace, head.revision, true);
+      } else if (!clean || base !== remote) {
+        const plan = await planWorkspace(await materializeDocument(local));
         if (!isCurrent()) return;
-        applyCloudWorkspace(remoteWorkspace, head.revision);
-        if (locallyChanged) importPending = false;
-      } else {
-        // A missing remote head after successful sync requires an explicit recovery.
-        throw new Error('Cloud workspace no longer exists');
+        if (plan.revision === remote || (!remote && !hasRecords(local))) {
+          applyCloudWorkspace(local, remote, true);
+        } else if (base === remote) {
+          if (!(await repository.publish(plan, head, isCurrent))) {
+            scheduled = true;
+            return;
+          }
+          // New edits made during the final commit belong on top of the published revision.
+          if (!active()) return;
+          applyCloudWorkspace(getWorkspaceDocument(), plan.revision, isCurrent());
+        } else if (head) {
+          const remoteWorkspace = await repository.read(head, plan);
+          if (!isCurrent()) return;
+          const locallyChanged = plan.revision !== base && (base !== null || hasRecords(local));
+          if (locallyChanged && !(await repository.archive(plan, head, isCurrent))) {
+            scheduled = true;
+            return;
+          }
+          if (!isCurrent()) return;
+          applyCloudWorkspace(remoteWorkspace, head.revision, true);
+          if (locallyChanged) importPending = false;
+        } else {
+          // A missing remote head after successful sync requires an explicit recovery.
+          throw new Error('Cloud workspace no longer exists');
+        }
       }
 
       await flushStorage();
@@ -272,17 +284,26 @@ export function startWorkspaceSync(uid: string, scope: string) {
   }
 
   copyLocal = async () => {
-    if (!active() || syncState() !== 'synced' || running || importPending) return false;
+    if (!active() || syncState() !== 'synced' || running || importPending || copyingLocal)
+      return false;
     if (!localCandidateLoaded) return false;
     const source = localCandidate;
     if (!source) return false;
-    const current = getWorkspaceDocument();
-    const merged = mergeLocalPages(source, current);
-    importPending = true;
-    applyCloudWorkspace(merged, getCloudRevision());
-    setSyncState('pending');
-    schedule(0);
-    return true;
+    copyingLocal = true;
+    try {
+      const loaded = await materializeDocument(source);
+      if (!active() || syncState() !== 'synced' || running) return false;
+      const merged = mergeLocalPages(loaded, getWorkspaceDocument());
+      importPending = true;
+      applyCloudWorkspace(merged, getCloudRevision());
+      setSyncState('pending');
+      schedule(0);
+      return true;
+    } catch {
+      return false;
+    } finally {
+      copyingLocal = false;
+    }
   };
 
   void localSource().then((source) => {

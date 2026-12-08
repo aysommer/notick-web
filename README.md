@@ -128,9 +128,16 @@ the edited text. A plain Markdown file is imported as a new note at the root.
 Importing a workspace backup replaces the current workspace after confirmation.
 The app supports backups using schema version 1.
 
-Existing browser data is copied from `localStorage` into IndexedDB on first load.
-The original entry remains as a legacy copy. Use **Export JSON** for a current
-backup.
+IndexedDB migrates existing workspaces in place. The workspace list loads
+metadata first, and each page loads its blocks when opened. Existing
+`localStorage` data is copied on first load, with the original entry retained.
+
+Open **Version history** in a page menu to preview and restore an earlier
+title, icon, and blocks. Restoring also saves a copy of the current content.
+Edits within one minute share a checkpoint, and each page retains up to 30
+versions on this device. JSON and Markdown exports contain the current
+workspace. Local version history is stored separately from backups and cloud
+sync.
 
 ## Development
 

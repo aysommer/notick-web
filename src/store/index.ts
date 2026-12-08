@@ -8,7 +8,11 @@ export {
   replaceWorkspace,
   selectWorkspaceStorage,
   getCloudRevision,
+  isCloudClean,
   loadLocalWorkspace,
   workspaceIsCurrent,
   applyCloudWorkspace,
+  listPageVersions,
+  readPageVersion,
+  restorePageVersion,
 } from './notes.store';

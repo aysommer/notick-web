@@ -33,15 +33,15 @@ export default function Settings() {
               <option value="dark">{t('Dark')}</option>
             </select>
           </label>
+          <section class="flex flex-col items-start gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+            <h2 class="font-medium">{t('Data')}</h2>
+            <WorkspaceBackup />
+          </section>
           <Show when={firebaseConfig}>
             <Suspense>
               <AccountSettings />
             </Suspense>
           </Show>
-          <section class="flex flex-col items-start gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
-            <h2 class="font-medium">{t('Data')}</h2>
-            <WorkspaceBackup />
-          </section>
         </div>
       </div>
     </div>

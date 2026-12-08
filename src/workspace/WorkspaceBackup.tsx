@@ -2,7 +2,13 @@ import { isMenuShortcut, openContextMenu } from '@/controls/context-menu';
 import { createSignal, onCleanup, Show } from 'solid-js';
 import { Icon } from '@/controls/icon';
 import { countLabel, t } from '@/i18n';
-import { downloadBackup, downloadMarkdown, parseBackup, parseMarkdown } from '@/services';
+import {
+  downloadBackup,
+  downloadMarkdown,
+  materializeDocument,
+  parseBackup,
+  parseMarkdown,
+} from '@/services';
 import { getWorkspaceDocument, replaceWorkspace } from '@/store';
 import type { NotickDocument } from '@/types';
 import { WorkspaceDialog } from './WorkspaceDialog';
@@ -89,10 +95,10 @@ export function WorkspaceBackup() {
     return false;
   }
 
-  function exportWorkspace(mode: 'json' | 'markdown' = 'json') {
+  async function exportWorkspace(mode: 'json' | 'markdown' = 'json') {
     try {
       const download = mode === 'markdown' ? downloadMarkdown : downloadBackup;
-      download(getWorkspaceDocument());
+      download(await materializeDocument(getWorkspaceDocument()));
     } catch {
       setError('Could not download the workspace backup.');
     }

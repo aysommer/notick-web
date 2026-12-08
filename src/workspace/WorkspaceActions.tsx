@@ -1,4 +1,4 @@
-import { createMemo, createSignal, For, onCleanup, onMount, Show } from 'solid-js';
+import { createMemo, createSignal, For, onCleanup, onMount, Show, Suspense } from 'solid-js';
 import { useNavigate, useParams } from '@tanstack/solid-router';
 import { isMenuShortcut } from '@/controls/context-menu';
 import { Icon } from '@/controls/icon';
@@ -13,6 +13,7 @@ import {
 } from '@/services';
 import { useNotesStore } from '@/store';
 import type { Folder, Note, WorkspaceTarget } from '@/types';
+import { PageHistory } from './PageHistory';
 import { WorkspaceDialog } from './WorkspaceDialog';
 
 const noteIcons = ['📄', '📌', '📝', '📚', '💡', '✅', '📅', '🎯', '⭐', '💼', '🏠', '🌱'];
@@ -21,6 +22,7 @@ const actionLabels = {
   rename: 'Rename',
   duplicate: 'Duplicate page',
   template: 'Save as template',
+  history: 'Version history',
   move: 'Move',
   icon: 'Change icon',
   delete: 'Delete',
@@ -31,6 +33,7 @@ const actionIcons = {
   rename: 'edit',
   duplicate: 'copy',
   template: 'template',
+  history: 'restore',
   move: 'move',
   icon: 'smile',
   delete: 'trash',
@@ -40,7 +43,17 @@ export type Action = keyof typeof actionLabels;
 
 export function operations(kind: WorkspaceTarget['kind']) {
   return kind === 'note'
-    ? (['favorite', 'rename', 'move', 'icon', 'link', 'duplicate', 'template', 'delete'] as const)
+    ? ([
+        'favorite',
+        'rename',
+        'move',
+        'icon',
+        'link',
+        'duplicate',
+        'template',
+        'history',
+        'delete',
+      ] as const)
     : (['favorite', 'rename', 'move', 'link', 'delete'] as const);
 }
 
@@ -127,6 +140,7 @@ export function WorkspaceActions(props: {
   const folders = useNotesStore((state) => state.folders);
   const notes = useNotesStore((state) => state.notes);
   const [action, setAction] = createSignal<Action>();
+  const [operationError, setOperationError] = createSignal(false);
   const [moveError, setMoveError] = createSignal(false);
   const [copied, setCopied] = createSignal(false);
   const kind = (): WorkspaceTarget['kind'] => ('blocks' in props.item ? 'note' : 'folder');
@@ -172,16 +186,24 @@ export function WorkspaceActions(props: {
   function selectOperation(operation: Action) {
     if (menu) menu.open = false;
     setMoveError(false);
+    setOperationError(false);
     setCopied(false);
     if (operation === 'favorite') {
       useNotesStore.getState().toggleFavorite({ kind: kind(), id: props.item.id });
       props.onDone?.();
     } else if (operation === 'duplicate') {
-      const note = useNotesStore
+      void useNotesStore
         .getState()
-        .duplicateNote(props.item.id, t('Copy of {title}', { title: label() || t('Untitled') }));
-      props.onDone?.();
-      if (note) void navigate({ to: '/note/$noteId', params: { noteId: note.id } });
+        .duplicateNote(props.item.id, t('Copy of {title}', { title: label() || t('Untitled') }))
+        .then((note) => {
+          if (!note) throw new Error('Page changed while copying');
+          props.onDone?.();
+          void navigate({ to: '/note/$noteId', params: { noteId: note.id } });
+        })
+        .catch(() => {
+          setOperationError(true);
+          setAction('duplicate');
+        });
     } else if (operation === 'link') {
       void copyLink().then((success) => {
         if (!success) setAction(operation);
@@ -195,7 +217,8 @@ export function WorkspaceActions(props: {
     if (props.initialAction) selectOperation(props.initialAction);
   });
 
-  function submit(operation: Action, data: FormData) {
+  async function submit(operation: Action, data: FormData) {
+    setOperationError(false);
     if (operation === 'link') return copyLink();
     const item = props.item;
     const store = useNotesStore.getState();
@@ -222,8 +245,10 @@ export function WorkspaceActions(props: {
     } else if (operation === 'delete') {
       const destination = parent();
       const { noteId, folderId } = params();
-      if ('blocks' in item) store.deleteNote(item.id);
-      else store.deleteFolder(item.id);
+      const deleted = await ('blocks' in item
+        ? store.deleteNote(item.id)
+        : store.deleteFolder(item.id));
+      if (!deleted) return false;
       const remaining = useNotesStore.getState();
       const currentRemoved =
         (noteId && Object.hasOwn(store.notes, noteId) && !Object.hasOwn(remaining.notes, noteId)) ||
@@ -296,13 +321,24 @@ export function WorkspaceActions(props: {
           <span class="alert alert-success">{t('Link copied.')}</span>
         </span>
       </Show>
-      <Show when={action()} keyed>
+      <Show when={action() === 'history'}>
+        <Suspense>
+          <PageHistory
+            pageId={props.item.id}
+            close={() => {
+              setAction(undefined);
+              props.onDone?.();
+            }}
+          />
+        </Suspense>
+      </Show>
+      <Show when={action() && action() !== 'history' && action()} keyed>
         {(operation) => (
           <WorkspaceDialog
             title={
               operation === 'icon'
                 ? t('Change page icon')
-                : operation === 'link' || operation === 'template'
+                : operation === 'link' || operation === 'template' || operation === 'duplicate'
                   ? t(actionLabels[operation])
                   : t(actionLabels[operation] + ' page')
             }
@@ -313,15 +349,33 @@ export function WorkspaceActions(props: {
                   ? 'Move'
                   : operation === 'link'
                     ? 'Copy link'
-                    : 'Save',
+                    : operation === 'duplicate'
+                      ? 'Done'
+                      : 'Save',
             )}
             destructive={operation === 'delete'}
             onClose={() => {
               setAction(undefined);
               props.onDone?.();
             }}
-            onSubmit={(data) => submit(operation, data)}
+            onSubmit={async (data) => {
+              if (operation === 'duplicate') return true;
+              try {
+                const result = await submit(operation, data);
+                if (!result && (operation === 'template' || operation === 'delete'))
+                  setOperationError(true);
+                return result;
+              } catch {
+                setOperationError(true);
+                return false;
+              }
+            }}
           >
+            <Show when={operationError()}>
+              <p role="alert" class="text-sm">
+                {t('Could not complete the page action. Reload the page and try again.')}
+              </p>
+            </Show>
             <Show when={operation === 'template'}>
               <NameField label={t('Template name')} value={label() || t('Untitled')} />
             </Show>

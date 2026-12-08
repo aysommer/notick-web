@@ -1,4 +1,21 @@
 export const russian: Record<string, string> = {
+  'Version history': 'История версий',
+  'Restore version': 'Восстановить версию',
+  'Versions are saved on this device.': 'Версии сохраняются на этом устройстве.',
+  'Loading versions…': 'Загрузка версий…',
+  'Could not load this version.': 'Не удалось загрузить эту версию.',
+  'Could not load version history.': 'Не удалось загрузить историю версий.',
+  'Previous versions will appear here after you edit this page.':
+    'Предыдущие версии появятся здесь после редактирования страницы.',
+  Version: 'Версия',
+  'Empty page': 'Пустая страница',
+  'Restoring saves a copy of the current version.':
+    'При восстановлении сохранится копия текущей версии.',
+  'Could not restore this version. Try again after saving your changes.':
+    'Не удалось восстановить версию. Повторите попытку после сохранения изменений.',
+  'Could not load this page’s blocks.': 'Не удалось загрузить блоки страницы.',
+  'Could not complete the page action. Reload the page and try again.':
+    'Не удалось выполнить действие. Перезагрузите страницу и повторите попытку.',
   'Duplicate page': 'Дублировать страницу',
   'Copy of {title}': 'Копия «{title}»',
   'Save as template': 'Сохранить как шаблон',

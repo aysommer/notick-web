@@ -1,9 +1,9 @@
 import { t } from '@/i18n';
-import { Show } from 'solid-js';
+import { createMemo, createResource, Show, Suspense } from 'solid-js';
 import { useParams, useNavigate } from '@tanstack/solid-router';
 import { useNotesStore } from '@/store';
 import { Topbar } from '@/app';
-import { folderTrail, pageLocations } from '@/services';
+import { folderTrail, isDeferredBody, loadPageBlocks, pageLocations } from '@/services';
 import { openWorkspaceContext, WorkspaceActions } from '@/workspace';
 import { BlockEditor } from './BlockEditor';
 
@@ -17,6 +17,22 @@ export function EditorShell() {
     const id = params().noteId;
     const records = notes();
     return Object.hasOwn(records, id) ? records[id] : undefined;
+  };
+
+  const deferred = createMemo(() => {
+    const blocks = note()?.blocks;
+    return blocks && isDeferredBody(blocks) ? blocks : false;
+  });
+  const [content, { refetch }] = createResource(deferred, async (blocks) => {
+    try {
+      return { blocks, resolved: await loadPageBlocks(blocks) };
+    } catch {
+      return { blocks, resolved: null };
+    }
+  });
+  const loaded = () => {
+    const blocks = deferred();
+    return blocks && content()?.blocks === blocks ? content()?.resolved : undefined;
   };
 
   return (
@@ -57,7 +73,23 @@ export function EditorShell() {
               class="notick-editor mx-auto w-full max-w-3xl py-5 pe-3 sm:py-10 sm:pe-6"
               data-editor-root
             >
-              <BlockEditor noteId={noteId} />
+              <Suspense>
+                <Show
+                  when={!deferred() || loaded()}
+                  fallback={
+                    <Show when={loaded() === null}>
+                      <p role="alert" class="mb-3 text-sm">
+                        {t('Could not load this page’s blocks.')}
+                      </p>
+                      <button type="button" class="btn btn-sm" onClick={() => void refetch()}>
+                        {t('Try again')}
+                      </button>
+                    </Show>
+                  }
+                >
+                  <BlockEditor noteId={noteId} initialBlocks={loaded() || undefined} />
+                </Show>
+              </Suspense>
             </div>
           )}
         </Show>

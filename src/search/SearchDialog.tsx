@@ -13,8 +13,15 @@ import {
 import { Link } from '@tanstack/solid-router';
 import { Icon } from '@/controls/icon';
 import { t } from '@/i18n';
-import { highlightMatches, searchExcerpt, searchWorkspaceNotes, tagKey } from '@/services';
+import {
+  highlightMatches,
+  materializePages,
+  searchExcerpt,
+  searchWorkspaceNotes,
+  tagKey,
+} from '@/services';
 import { useNotesStore } from '@/store';
+import type { Note } from '@/types';
 
 const PAGE_SIZE = 30;
 
@@ -50,6 +57,7 @@ export function SearchDialog(props: { initialTag?: string; onClose: () => void }
   const [textMatches, setTextMatches] = createSignal<
     Awaited<ReturnType<typeof searchWorkspaceNotes>>
   >([]);
+  const [loadedNotes, setLoadedNotes] = createSignal<Record<string, Note>>({});
   const [indexing, setIndexing] = createSignal(false);
   const [searchFailed, setSearchFailed] = createSignal(false);
   createEffect(() => {
@@ -61,7 +69,12 @@ export function SearchDialog(props: { initialTag?: string; onClose: () => void }
 
     const request = new AbortController();
     onCleanup(() => request.abort());
-    void searchWorkspaceNotes(notes(), value, request.signal)
+    void materializePages(notes())
+      .then(async (pages) => {
+        if (request.signal.aborted) return [];
+        setLoadedNotes(pages);
+        return searchWorkspaceNotes(pages, value, request.signal);
+      })
       .then((matches) => {
         if (!request.signal.aborted) setTextMatches(matches);
       })
@@ -96,7 +109,13 @@ export function SearchDialog(props: { initialTag?: string; onClose: () => void }
         .map((item) => ({ kind: 'folder' as const, item })),
       ...candidates.flatMap(({ id, terms }) => {
         if (!Object.hasOwn(currentNotes, id) || !matchesTags(currentNotes[id].tags)) return [];
-        return [{ kind: 'note' as const, item: currentNotes[id], terms: new Set(terms) }];
+        return [
+          {
+            kind: 'note' as const,
+            item: value ? (loadedNotes()[id] ?? currentNotes[id]) : currentNotes[id],
+            terms: new Set(terms),
+          },
+        ];
       }),
     ];
   });

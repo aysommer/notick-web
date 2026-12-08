@@ -22,6 +22,9 @@ import {
   type ItemDrop,
   dropItems,
   trashItem,
+  materializePage,
+  materializePages,
+  type PageVersion,
 } from '@/services';
 
 /**
@@ -47,17 +50,17 @@ interface NotesState {
   removeTag: (target: WorkspaceTarget, tag: string) => void;
   changeTag: (tag: string, name?: string) => boolean;
   createNote: (folderId: string | null) => Note | undefined;
-  duplicateNote: (id: string, title: string) => Note | undefined;
-  saveTemplate: (id: string, title: string) => boolean;
+  duplicateNote: (id: string, title: string) => Promise<Note | undefined>;
+  saveTemplate: (id: string, title: string) => Promise<boolean>;
   createFromTemplate: (id: string) => Note | undefined;
   deleteTemplate: (id: string) => void;
   renameNote: (id: string, title: string) => void;
   updateNoteBlocks: (id: string, blocks: Block[]) => void;
-  deleteNote: (id: string) => void;
+  deleteNote: (id: string) => Promise<boolean>;
   moveNote: (id: string, folderId: string | null) => boolean;
   setNoteIcon: (id: string, icon: string | undefined) => void;
   renameFolder: (id: string, name: string) => void;
-  deleteFolder: (id: string) => void;
+  deleteFolder: (id: string) => Promise<boolean>;
   moveFolder: (id: string, parentId: string | null) => boolean;
 }
 
@@ -101,8 +104,16 @@ export function workspaceIsCurrent(doc: NotickDocument) {
   );
 }
 
-export function applyCloudWorkspace(doc: NotickDocument, revision: string | null) {
-  void storage.save(doc, revision);
+export function isCloudClean() {
+  return storage.isCloudClean();
+}
+
+export function applyCloudWorkspace(
+  doc: NotickDocument,
+  revision: string | null,
+  cloudClean = false,
+) {
+  void storage.save(doc, revision, { cloudClean });
   if (!workspaceIsCurrent(doc)) useNotesStore.getState().hydrate(doc);
 }
 
@@ -139,6 +150,34 @@ export async function replaceWorkspace(doc: NotickDocument): Promise<SaveResult>
     });
   }
   return result;
+}
+
+export async function listPageVersions(id: string) {
+  await storage.flush();
+  if (useNotesStore.getState().saveError) throw new Error('Pending page could not be saved');
+  return storage.listVersions(id);
+}
+
+export function readPageVersion(pageId: string, versionId: string) {
+  return storage.readVersion(pageId, versionId);
+}
+
+export async function restorePageVersion(id: string, version: PageVersion) {
+  await storage.flush();
+  const state = useNotesStore.getState();
+  if (state.saveError || !Object.hasOwn(state.notes, id)) return false;
+  const note = state.notes[id];
+  const next = {
+    ...note,
+    title: version.title,
+    icon: version.icon,
+    blocks: version.blocks,
+    updatedAt: Date.now(),
+  };
+  useNotesStore.setState({ notes: { ...state.notes, [id]: next } });
+  void storage.save(getWorkspaceDocument(), undefined, { versionFor: id });
+  await storage.flush();
+  return !useNotesStore.getState().saveError;
 }
 
 function workspaceSnapshot({ notes, folders, trash, templates }: NotesState): NotickDocument {
@@ -302,11 +341,13 @@ export const useNotesStore = create<NotesState>((set, get) => ({
     return note;
   },
 
-  duplicateNote: (id, title) => {
+  duplicateNote: async (id, title) => {
+    const source = get().notes[id];
+    if (!Object.hasOwn(get().notes, id)) return;
+    const content = await materializePage(source);
     const state = get();
-    if (!Object.hasOwn(state.notes, id)) return;
-    const source = state.notes[id];
-    const note: Note = { ...copyPageContent(source, title), folderId: source.folderId };
+    if (state.notes[id] !== source) return;
+    const note: Note = { ...copyPageContent(content, title), folderId: source.folderId };
     const items = { notes: { ...state.notes, [note.id]: note }, folders: state.folders };
     const ordered = dropItems(
       items,
@@ -322,11 +363,13 @@ export const useNotesStore = create<NotesState>((set, get) => ({
     return note;
   },
 
-  saveTemplate: (id, title) => {
-    const { notes, templates } = get();
+  saveTemplate: async (id, title) => {
+    const { notes } = get();
     if (!Object.hasOwn(notes, id) || !title.trim()) return false;
-    const template = copyPageContent(notes[id], title.trim());
-    set({ templates: { ...templates, [template.id]: template } });
+    const content = await materializePage(notes[id]);
+    if (get().notes[id] !== notes[id]) return false;
+    const template = copyPageContent(content, title.trim());
+    set((state) => ({ templates: { ...state.templates, [template.id]: template } }));
     persist(get);
     return true;
   },
@@ -366,9 +409,7 @@ export const useNotesStore = create<NotesState>((set, get) => ({
     persist(get);
   },
 
-  deleteNote: (id) => {
-    removeItem({ kind: 'note', id });
-  },
+  deleteNote: (id) => removeItem({ kind: 'note', id }),
 
   moveNote: (id, folderId) => {
     const { notes, folders } = get();
@@ -409,9 +450,7 @@ export const useNotesStore = create<NotesState>((set, get) => ({
     return true;
   },
 
-  deleteFolder: (id) => {
-    removeItem({ kind: 'folder', id });
-  },
+  deleteFolder: (id) => removeItem({ kind: 'folder', id }),
 
   dropItem: (target, drop) => {
     const changes = dropItems(get(), target, drop);
@@ -469,10 +508,18 @@ function updatePageMetadata(
   persist(useNotesStore.getState);
 }
 
-function removeItem(target: WorkspaceTarget) {
+async function removeItem(target: WorkspaceTarget) {
   const state = useNotesStore.getState();
   const entry = trashItem(state, target);
-  if (!entry) return;
+  if (!entry) return false;
+  const notes = await materializePages(entry.notes);
+  const current = useNotesStore.getState();
+  if (
+    current.notes !== state.notes ||
+    current.folders !== state.folders ||
+    current.trash !== state.trash
+  )
+    return false;
   useNotesStore.setState({
     notes: Object.fromEntries(
       Object.entries(state.notes).filter(([id]) => !Object.hasOwn(entry.notes, id)),
@@ -480,7 +527,8 @@ function removeItem(target: WorkspaceTarget) {
     folders: Object.fromEntries(
       Object.entries(state.folders).filter(([id]) => !Object.hasOwn(entry.folders, id)),
     ),
-    trash: [...state.trash, entry],
+    trash: [...state.trash, { ...entry, notes }],
   });
   persist(useNotesStore.getState);
+  return true;
 }

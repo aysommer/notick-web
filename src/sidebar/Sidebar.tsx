@@ -472,15 +472,17 @@ export function Sidebar() {
             {t('Move to workspace root')}
           </div>
         </Show>
-        <div class="flex items-center justify-end gap-1 px-3 py-2">
-          <Show when={hydrated() && firebaseConfig}>
-            <Suspense>
-              <AccountMenu onSettings={closeOnMobile} />
-            </Suspense>
-          </Show>
+        <div class="flex h-[60px] shrink-0 items-center gap-1 px-3">
+          <div class="flex min-w-0 flex-1 items-center">
+            <Show when={firebaseConfig}>
+              <Suspense>
+                <AccountMenu onSettings={closeOnMobile} />
+              </Suspense>
+            </Show>
+          </div>
           <Link
             to="/trash"
-            class="btn btn-ghost btn-sm btn-square notick-touch-square"
+            class="btn btn-ghost btn-sm btn-square notick-touch-square shrink-0"
             aria-label={t('Trash')}
             title={t('Trash')}
             onClick={closeOnMobile}

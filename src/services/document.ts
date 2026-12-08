@@ -43,6 +43,10 @@ function isBlock(value: unknown): value is Block {
   );
 }
 
+export function isBlockList(value: unknown): value is Block[] {
+  return Array.isArray(value) && value.every(isBlock);
+}
+
 function validPageMetadata(page: Record<string, unknown>) {
   return (
     (page.favorite === undefined || typeof page.favorite === 'boolean') &&
@@ -60,8 +64,7 @@ function isTemplate(value: unknown, id: string): value is PageTemplate {
     validPageMetadata(value) &&
     typeof value.title === 'string' &&
     (value.icon === undefined || typeof value.icon === 'string') &&
-    Array.isArray(value.blocks) &&
-    value.blocks.every(isBlock) &&
+    isBlockList(value.blocks) &&
     Number.isFinite(value.createdAt) &&
     Number.isFinite(value.updatedAt)
   );
