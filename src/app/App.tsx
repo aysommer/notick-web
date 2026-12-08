@@ -1,6 +1,7 @@
 import { firebaseConfig } from '@/account/firebaseConfig';
 import { onCleanup, onMount } from 'solid-js';
 import { RouterProvider } from '@tanstack/solid-router';
+import { PwaUpdate } from '@/pwa/PwaControls';
 import { router } from '@/routes/router';
 import {
   useNotesStore,
@@ -73,5 +74,10 @@ export function App() {
     document.removeEventListener('visibilitychange', onVisibilityChange);
   });
 
-  return <RouterProvider router={router} />;
+  return (
+    <>
+      <RouterProvider router={router} />
+      <PwaUpdate />
+    </>
+  );
 }

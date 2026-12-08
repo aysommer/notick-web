@@ -1,6 +1,7 @@
 import { lazy, Show, Suspense } from 'solid-js';
 import { language, setLanguage, setTheme, t, theme, type Language, type Theme } from '@/i18n';
 import { WorkspaceBackup } from '@/workspace';
+import { InstallSettings } from '@/pwa/PwaControls';
 import { firebaseConfig } from '@/account/firebaseConfig';
 
 const AccountSettings = lazy(() => import('./AccountSettings'));
@@ -42,6 +43,7 @@ export default function Settings() {
               <AccountSettings />
             </Suspense>
           </Show>
+          <InstallSettings />
         </div>
       </div>
     </div>

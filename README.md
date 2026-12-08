@@ -139,6 +139,19 @@ versions on this device. JSON and Markdown exports contain the current
 workspace. Local version history is stored separately from backups and cloud
 sync.
 
+## Install and use offline
+
+Open **Settings → App → Install Notick** on an HTTPS deployment. On iPhone or
+iPad, open Notick in Safari and use **Share → Add to Home Screen**. Wait for
+**Available offline** after the first online visit. The installed app can
+reopen and edit pages stored in the workspace on that device. Changes in a
+signed-in workspace sync when the app is open again with a connection.
+
+When **Notick update ready** appears, choose **Update and reload**. If other
+Notick windows are open, close them before retrying. The app saves edits in
+IndexedDB before reloading. The service worker caches the app files, and
+Firebase requests continue to go through the Firebase SDK.
+
 ## Development
 
 See [architecture](ARCHITECTURE.md) for storage and editor behavior and

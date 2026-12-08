@@ -1,4 +1,18 @@
 export const russian: Record<string, string> = {
+  App: 'Приложение',
+  'Available offline': 'Доступно без интернета',
+  Installed: 'Установлено',
+  'Install Notick': 'Установить Notick',
+  'Use the install option in your browser’s menu. In Safari on iPhone or iPad, choose Share → Add to Home Screen.':
+    'Откройте меню браузера и выберите установку приложения. В Safari на iPhone или iPad нажмите «Поделиться» → «На экран Домой».',
+  'Notick update ready': 'Доступно обновление Notick',
+  'Update and reload': 'Обновить и перезагрузить',
+  'Saving changes and applying the update…': 'Сохраняем изменения и устанавливаем обновление…',
+  'Close other Notick tabs or windows, then try again.':
+    'Закройте остальные вкладки или окна Notick и повторите попытку.',
+  'Save your changes before updating.': 'Сохраните изменения перед обновлением.',
+  'Could not apply the update. Try again.': 'Не удалось установить обновление. Повторите попытку.',
+
   'Version history': 'История версий',
   'Restore version': 'Восстановить версию',
   'Versions are saved on this device.': 'Версии сохраняются на этом устройстве.',
