@@ -179,9 +179,14 @@ export function startWorkspaceSync(uid: string, scope: string) {
     }
 
     running = true;
+    setSyncState('pending');
     try {
       await flushStorage();
-      if (!active() || useNotesStore.getState().saveError) return;
+      if (!active()) return;
+      if (useNotesStore.getState().saveError) {
+        setSyncState('failed');
+        return;
+      }
       const local = getWorkspaceDocument();
       const base = getCloudRevision();
       const plan = await planWorkspace(local);
@@ -193,7 +198,6 @@ export function startWorkspaceSync(uid: string, scope: string) {
       if (plan.revision === remote || (!remote && !hasRecords(local))) {
         if (base !== remote) applyCloudWorkspace(local, remote);
       } else if (base === remote) {
-        setSyncState('pending');
         if (!(await repository.publish(plan, head, isCurrent))) {
           scheduled = true;
           return;
@@ -218,7 +222,11 @@ export function startWorkspaceSync(uid: string, scope: string) {
       }
 
       await flushStorage();
-      if (!active() || useNotesStore.getState().saveError) return;
+      if (!active()) return;
+      if (useNotesStore.getState().saveError) {
+        setSyncState('failed');
+        return;
+      }
       finishImport();
       const savedConflicts = await repository.listConflicts();
       if (active()) {

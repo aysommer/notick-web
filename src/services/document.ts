@@ -42,11 +42,21 @@ function isBlock(value: unknown): value is Block {
   );
 }
 
+function validPageMetadata(page: Record<string, unknown>) {
+  return (
+    (page.favorite === undefined || typeof page.favorite === 'boolean') &&
+    (page.tags === undefined ||
+      (Array.isArray(page.tags) &&
+        page.tags.every((tag) => typeof tag === 'string' && tag.trim().length > 0)))
+  );
+}
+
 function isNote(value: unknown, id: string): value is Note {
   return (
     isRecord(value) &&
     id.length > 0 &&
     value.id === id &&
+    validPageMetadata(value) &&
     (value.order === undefined || Number.isFinite(value.order)) &&
     isNullableId(value.folderId) &&
     typeof value.title === 'string' &&
@@ -63,6 +73,7 @@ function isFolder(value: unknown, id: string): value is Folder {
     isRecord(value) &&
     id.length > 0 &&
     value.id === id &&
+    validPageMetadata(value) &&
     (value.order === undefined || Number.isFinite(value.order)) &&
     isNullableId(value.parentId) &&
     typeof value.name === 'string' &&

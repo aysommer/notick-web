@@ -1,4 +1,4 @@
-export { useUiStore } from './ui.store';
+export { loadRecentPages, useUiStore } from './ui.store';
 export {
   useNotesStore,
   flushStorage,

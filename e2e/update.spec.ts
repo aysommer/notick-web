@@ -186,6 +186,11 @@ test('reimports an editable Markdown workspace outline and appends a plain Markd
   page,
 }) => {
   await seed(page);
+  await page.goto('/note/nestedNote');
+  await page.getByRole('button', { name: 'Add tag' }).click();
+  const tagDialog = page.getByRole('dialog', { name: 'Add tag' });
+  await tagDialog.getByLabel('Tag name').fill('Markdown tag');
+  await tagDialog.getByRole('button', { name: 'Add', exact: true }).click();
   await page.goto('/settings');
   const downloaded = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Export Markdown' }).click();
@@ -217,6 +222,7 @@ test('reimports an editable Markdown workspace outline and appends a plain Markd
   await expect(page.getByRole('textbox', { name: 'Text', exact: true })).toHaveValue(
     'Edited in Markdown',
   );
+  await expect(page.getByRole('button', { name: 'Markdown tag', exact: true })).toBeVisible();
 
   await page.goto('/settings');
   await upload('new.md', '# Fresh note\n\n- [x] Finished');

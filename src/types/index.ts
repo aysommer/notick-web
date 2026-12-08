@@ -40,6 +40,8 @@ export interface Note {
   id: string;
   folderId: string | null;
   order?: number;
+  favorite?: boolean;
+  tags?: string[];
   title: string;
   /** emoji icon shown in the sidebar */
   icon?: string;
@@ -53,6 +55,8 @@ export interface Folder {
   name: string;
   parentId: string | null;
   order?: number;
+  favorite?: boolean;
+  tags?: string[];
   createdAt: number;
   updatedAt?: number;
 }

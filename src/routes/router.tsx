@@ -1,12 +1,23 @@
 import { ContextMenuHost } from '@/controls/context-menu';
 import { WorkspaceItemContext } from '@/workspace';
-import { createSignal, lazy, onCleanup, onMount, Show, Suspense, type JSX } from 'solid-js';
+import {
+  createEffect,
+  createSignal,
+  on,
+  lazy,
+  onCleanup,
+  onMount,
+  Show,
+  Suspense,
+  type JSX,
+} from 'solid-js';
 import {
   createRootRoute,
   createRoute,
   createRouter,
   Link,
   Outlet,
+  useParams,
   type ErrorComponentProps,
 } from '@tanstack/solid-router';
 
@@ -23,6 +34,24 @@ function AppShell() {
 
   const sidebarOpen = useUiStore((state) => state.sidebarOpen);
   const [compact, setCompact] = createSignal(window.matchMedia('(max-width: 639px)').matches);
+
+  const params = useParams({ strict: false });
+  const notes = useNotesStore((state) => state.notes);
+  const folders = useNotesStore((state) => state.folders);
+  createEffect(
+    on(
+      () => {
+        const { noteId, folderId } = params();
+        if (noteId && Object.hasOwn(notes(), noteId)) return 'note:' + noteId;
+        if (folderId && Object.hasOwn(folders(), folderId)) return 'folder:' + folderId;
+      },
+      (key) => {
+        if (!key) return;
+        const kind = key.startsWith('note:') ? 'note' : 'folder';
+        useUiStore.getState().recordPageOpen({ kind, id: key.slice(kind.length + 1) });
+      },
+    ),
+  );
 
   onMount(() => {
     const media = window.matchMedia('(max-width: 639px)');

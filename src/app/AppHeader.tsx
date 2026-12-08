@@ -1,12 +1,17 @@
-import { createSignal, onCleanup, onMount, Show } from 'solid-js';
+import { lazy, onCleanup, onMount, Show, Suspense } from 'solid-js';
 import { Link } from '@tanstack/solid-router';
 import { Icon } from '@/controls/icon';
 import { t } from '@/i18n';
-import { SearchDialog } from '@/search';
 import { useUiStore } from '@/store';
 
+const SearchDialog = lazy(() =>
+  import('@/search').then(({ SearchDialog }) => ({ default: SearchDialog })),
+);
+
 export function AppHeader() {
-  const [searchOpen, setSearchOpen] = createSignal(false);
+  const search = useUiStore((state) => state.search);
+  const openSearch = useUiStore((state) => state.openSearch);
+  const closeSearch = useUiStore((state) => state.closeSearch);
   const sidebarOpen = useUiStore((state) => state.sidebarOpen);
   const toggleSidebar = useUiStore((state) => state.toggleSidebar);
   const setSidebarOpen = useUiStore((state) => state.setSidebarOpen);
@@ -14,17 +19,12 @@ export function AppHeader() {
     if (window.matchMedia('(max-width: 639px)').matches) setSidebarOpen(false);
   };
 
-  function showSearch() {
-    closeMobileSidebar();
-    setSearchOpen(true);
-  }
-
   function shortcut(event: KeyboardEvent) {
     if (event.isComposing || document.querySelector('dialog[open]')) return;
     if (event.key === 'Escape') closeMobileSidebar();
     if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === 'k') {
       event.preventDefault();
-      showSearch();
+      openSearch();
     }
   }
 
@@ -54,7 +54,7 @@ export function AppHeader() {
           aria-label={t('Search')}
           title={t('Search')}
           aria-keyshortcuts="Control+k Meta+k"
-          onClick={showSearch}
+          onClick={() => openSearch()}
         >
           <Icon name="search" size={18} />
         </button>
@@ -68,8 +68,12 @@ export function AppHeader() {
           <Icon name="settings" size={19} />
         </Link>
       </div>
-      <Show when={searchOpen()}>
-        <SearchDialog onClose={() => setSearchOpen(false)} />
+      <Show when={search()} keyed>
+        {(request) => (
+          <Suspense>
+            <SearchDialog initialTag={request.tag} onClose={closeSearch} />
+          </Suspense>
+        )}
       </Show>
     </header>
   );

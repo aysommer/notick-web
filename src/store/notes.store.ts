@@ -6,6 +6,9 @@ import {
   canMoveFolder,
   pageLocations,
   createId,
+  getWorkspacePage,
+  tagKey,
+  type WorkspacePage,
   createIndexedDbAdapter,
   type SaveResult,
   type ItemDrop,
@@ -29,6 +32,10 @@ interface NotesState {
   dropItem: (target: WorkspaceTarget, drop: ItemDrop) => boolean;
   restoreItem: (target: WorkspaceTarget) => void;
   purgeTrash: (target?: WorkspaceTarget) => void;
+  toggleFavorite: (target: WorkspaceTarget) => void;
+  addTag: (target: WorkspaceTarget, name: string) => boolean;
+  removeTag: (target: WorkspaceTarget, tag: string) => void;
+  changeTag: (tag: string, name?: string) => boolean;
   createNote: (folderId: string | null) => Note | undefined;
   renameNote: (id: string, title: string) => void;
   updateNoteBlocks: (id: string, blocks: Block[]) => void;
@@ -140,6 +147,86 @@ export const useNotesStore = create<NotesState>((set, get) => ({
 
   hydrate: (doc) => {
     set({ notes: doc.notes, folders: doc.folders, trash: doc.trash ?? [], hydrated: true });
+  },
+
+  toggleFavorite: (target) => {
+    const { notes, folders } = get();
+    const page = getWorkspacePage(notes, folders, target);
+    if (page) updatePageMetadata(target, { favorite: page.favorite ? undefined : true });
+  },
+
+  addTag: (target, name) => {
+    const key = tagKey(name);
+    const { notes, folders } = get();
+    const page = getWorkspacePage(notes, folders, target);
+    if (!key || !page) return false;
+    if (page.tags?.some((tag) => tagKey(tag) === key)) return true;
+    const existing = [...Object.values(notes), ...Object.values(folders)]
+      .flatMap(({ tags }) => tags ?? [])
+      .find((tag) => tagKey(tag) === key);
+    updatePageMetadata(target, { tags: [...(page.tags ?? []), existing ?? name.trim()] });
+    return true;
+  },
+
+  removeTag: (target, tag) => {
+    const { notes, folders } = get();
+    const page = getWorkspacePage(notes, folders, target);
+    const key = tagKey(tag);
+    const tags = page?.tags?.filter((name) => tagKey(name) !== key);
+    if (tags && tags.length !== page?.tags?.length) {
+      updatePageMetadata(target, { tags: tags.length ? tags : undefined });
+    }
+  },
+
+  changeTag: (tag, name) => {
+    const key = tagKey(tag);
+    const replacement = name?.trim();
+    if (!key || replacement === '') return false;
+    const replacementKey = replacement === undefined ? undefined : tagKey(replacement);
+    const state = get();
+    const canonical =
+      replacementKey !== undefined && replacementKey !== key
+        ? ([...Object.values(state.notes), ...Object.values(state.folders)]
+            .flatMap((page) => page.tags ?? [])
+            .find((candidate) => tagKey(candidate) === replacementKey) ?? replacement)
+        : replacement;
+    const now = Date.now();
+    function transform<T extends WorkspacePage>(pages: Record<string, T>) {
+      const entries = Object.entries(pages);
+      let changed = false;
+      const updated = entries.map(([id, page]) => {
+        if (!page.tags?.some((name) => tagKey(name) === key)) return [id, page] as const;
+        const tags = page.tags.filter((name) => tagKey(name) !== key);
+        if (canonical && !tags.some((name) => tagKey(name) === replacementKey))
+          tags.push(canonical);
+        if (
+          tags.length === page.tags.length &&
+          tags.every((name, index) => name === page.tags?.[index])
+        )
+          return [id, page] as const;
+        changed = true;
+        return [id, { ...page, tags: tags.length ? tags : undefined, updatedAt: now }] as const;
+      });
+      return changed ? Object.fromEntries(updated) : pages;
+    }
+    const notes = transform(state.notes);
+    const folders = transform(state.folders);
+    const trash = state.trash.map((entry) => {
+      const entryNotes = transform(entry.notes);
+      const entryFolders = transform(entry.folders);
+      return entryNotes === entry.notes && entryFolders === entry.folders
+        ? entry
+        : { ...entry, notes: entryNotes, folders: entryFolders };
+    });
+    if (
+      notes !== state.notes ||
+      folders !== state.folders ||
+      trash.some((entry, index) => entry !== state.trash[index])
+    ) {
+      set({ notes, folders, trash });
+      persist(get);
+    }
+    return true;
   },
 
   createNote: (folderId) => {
@@ -256,6 +343,27 @@ export const useNotesStore = create<NotesState>((set, get) => ({
     persist(get);
   },
 }));
+
+function updatePageMetadata(
+  target: WorkspaceTarget,
+  changes: Pick<WorkspacePage, 'favorite' | 'tags'>,
+) {
+  const state = useNotesStore.getState();
+  const updatedAt = Date.now();
+  if (target.kind === 'note' && Object.hasOwn(state.notes, target.id)) {
+    useNotesStore.setState({
+      notes: { ...state.notes, [target.id]: { ...state.notes[target.id], ...changes, updatedAt } },
+    });
+  } else if (target.kind === 'folder' && Object.hasOwn(state.folders, target.id)) {
+    useNotesStore.setState({
+      folders: {
+        ...state.folders,
+        [target.id]: { ...state.folders[target.id], ...changes, updatedAt },
+      },
+    });
+  } else return;
+  persist(useNotesStore.getState);
+}
 
 function removeItem(target: WorkspaceTarget) {
   const state = useNotesStore.getState();

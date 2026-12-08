@@ -95,6 +95,14 @@ These links open existing items on the same origin and browser profile.
 Use **Search** in the header or press Ctrl+K (Cmd+K on macOS) to search titles,
 block text, and folder names. Results highlight matching words.
 
+### Favorites, recent pages, and tags
+
+Use **Add to favorites** in a page's actions to pin it on Home and in the
+sidebar. Home also lists recently opened pages for the current browser and
+account. Add tags under a page's title, manage tag names on Home, or select
+tags in Search to show pages that have all selected tags. Favorites and tags
+are included in workspace backups and cloud sync.
+
 ## Settings and backups
 
 Use **Settings** to choose English or Russian, a light or dark theme, and one

@@ -3,7 +3,13 @@ import { firebaseConfig } from '@/account/firebaseConfig';
 import { createSignal, onCleanup, onMount, Show } from 'solid-js';
 import { RouterProvider } from '@tanstack/solid-router';
 import { router } from '@/routes/router';
-import { useNotesStore, flushStorage, loadStoredDocument, selectWorkspaceStorage } from '@/store';
+import {
+  useNotesStore,
+  flushStorage,
+  loadRecentPages,
+  loadStoredDocument,
+  selectWorkspaceStorage,
+} from '@/store';
 import { createEmptyDocument, createSeedDocument } from '@/services';
 
 export function App() {
@@ -29,6 +35,7 @@ export function App() {
       const uid = auth?.currentUser?.uid;
       const scope = uid && firebaseConfig ? firebaseConfig.projectId + ':' + uid : undefined;
       if (cancelled) return;
+      loadRecentPages(scope);
       if (scope) selectWorkspaceStorage(scope);
       if (auth) {
         const { onAuthStateChanged } = await import('firebase/auth');

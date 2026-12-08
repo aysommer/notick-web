@@ -14,7 +14,7 @@ import {
   type ItemDrop,
 } from '@/services';
 import { useNotesStore, useUiStore } from '@/store';
-import { NewNoteButton, openWorkspaceContext } from '@/workspace';
+import { NewNoteButton, openWorkspaceContext, PageList, useFavoritePages } from '@/workspace';
 import { SidebarList } from './SidebarList';
 import type { WorkspaceTarget } from '@/types';
 import { sidebarTree, type SidebarRow, type SidebarNote } from './sidebarRows';
@@ -24,6 +24,7 @@ const AccountMenu = lazy(() => import('@/account/AccountMenu'));
 const rowClass = 'flex h-full min-w-0 flex-1 items-center gap-2 rounded-lg px-1 text-left text-sm';
 
 export function Sidebar() {
+  const favorites = useFavoritePages();
   const params = useParams({ strict: false });
   const sidebarOpen = useUiStore((state) => state.sidebarOpen);
   const setSidebarOpen = useUiStore((state) => state.setSidebarOpen);
@@ -246,6 +247,17 @@ export function Sidebar() {
           <span class="text-sm font-medium">{t('Workspace')}</span>
           <NewNoteButton folderId={null} disabled={false} iconOnly onCreated={closeOnMobile} />
         </div>
+        <Show when={favorites().length}>
+          <nav aria-label={t('Favorites')} class="mt-3 max-h-[30%] shrink-0 overflow-y-auto px-2">
+            <h2 class="px-2 py-1 text-xs font-medium text-base-content/65">{t('Favorites')}</h2>
+            <PageList
+              pages={favorites()}
+              class="space-y-0.5"
+              linkClass="flex min-h-9 min-w-0 items-center gap-2 rounded-lg px-2 text-sm hover:bg-(--notick-panel) aria-[current=page]:bg-(--notick-selection) max-sm:min-h-11"
+              onOpen={closeOnMobile}
+            />
+          </nav>
+        </Show>
         <SidebarList
           rows={rows()}
           emptyMessage={t('No pages yet.')}

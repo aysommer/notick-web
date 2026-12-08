@@ -17,24 +17,38 @@ import { WorkspaceDialog } from './WorkspaceDialog';
 
 const noteIcons = ['📄', '📌', '📝', '📚', '💡', '✅', '📅', '🎯', '⭐', '💼', '🏠', '🌱'];
 const actionLabels = {
+  favorite: 'Add to favorites',
   rename: 'Rename',
   move: 'Move',
   icon: 'Change icon',
   delete: 'Delete',
   link: 'Copy link',
 };
-const actionIcons = { rename: 'edit', move: 'move', icon: 'smile', delete: 'trash', link: 'link' };
+const actionIcons = {
+  favorite: 'star',
+  rename: 'edit',
+  move: 'move',
+  icon: 'smile',
+  delete: 'trash',
+  link: 'link',
+};
 export type Action = keyof typeof actionLabels;
 
 export function operations(kind: WorkspaceTarget['kind']) {
   return kind === 'note'
-    ? (['rename', 'move', 'icon', 'link', 'delete'] as const)
-    : (['rename', 'move', 'link', 'delete'] as const);
+    ? (['favorite', 'rename', 'move', 'icon', 'link', 'delete'] as const)
+    : (['favorite', 'rename', 'move', 'link', 'delete'] as const);
 }
 
-export function operationInfo(operation: Action) {
+export function operationInfo(operation: Action, favorite = false) {
   return {
-    label: t(operation === 'icon' ? 'Icon' : actionLabels[operation]),
+    label: t(
+      operation === 'icon'
+        ? 'Icon'
+        : operation === 'favorite' && favorite
+          ? 'Remove from favorites'
+          : actionLabels[operation],
+    ),
     icon: actionIcons[operation],
     destructive: operation === 'delete',
   };
@@ -155,7 +169,10 @@ export function WorkspaceActions(props: {
     if (menu) menu.open = false;
     setMoveError(false);
     setCopied(false);
-    if (operation === 'link') {
+    if (operation === 'favorite') {
+      useNotesStore.getState().toggleFavorite({ kind: kind(), id: props.item.id });
+      props.onDone?.();
+    } else if (operation === 'link') {
       void copyLink().then((success) => {
         if (!success) setAction(operation);
       });
@@ -244,11 +261,17 @@ export function WorkspaceActions(props: {
                 <button
                   type="button"
                   class="btn btn-ghost btn-sm justify-start gap-2 text-left"
-                  classList={{ 'text-error': operationInfo(operation).destructive }}
+                  classList={{
+                    'text-error': operationInfo(operation, props.item.favorite).destructive,
+                  }}
                   onClick={() => selectOperation(operation)}
                 >
-                  <Icon name={operationInfo(operation).icon} size={16} class="shrink-0" />
-                  <span>{operationInfo(operation).label}</span>
+                  <Icon
+                    name={operationInfo(operation, props.item.favorite).icon}
+                    size={16}
+                    class="shrink-0"
+                  />
+                  <span>{operationInfo(operation, props.item.favorite).label}</span>
                 </button>
               )}
             </For>

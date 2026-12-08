@@ -124,10 +124,17 @@ test('round-trips JSON and keeps the workspace when a backup is invalid', async 
   await block.press('End');
   await block.press('Enter');
   await block.last().fill('Second block');
+  await page.getByRole('main').getByLabel('More page actions').click();
+  await page.getByRole('main').getByRole('button', { name: 'Add to favorites' }).click();
+  await page.getByRole('button', { name: 'Add tag' }).click();
+  await dialog.getByLabel('Tag name').fill('Budget');
+  await dialog.getByRole('button', { name: 'Add', exact: true }).click();
 
   await page.getByRole('link', { name: 'Settings' }).click();
   await expect(page).toHaveURL(/\/settings$/);
   const original = await downloadAfter(page, 'Export JSON');
+  const marked = Object.values(original.notes).find(({ title }) => title === 'Plan 📚');
+  expect(marked).toMatchObject({ favorite: true, tags: ['Budget'] });
   await page.getByRole('button', { name: 'Import JSON' }).click();
   const replacement = dialog.getByRole('button', { name: 'Replace workspace' });
   await dialog.getByLabel('Import JSON').setInputFiles({

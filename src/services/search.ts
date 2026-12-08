@@ -38,16 +38,17 @@ function searchableNote(note: Note) {
   return { id: note.id, title: note.title, body: note.blocks.map(({ text }) => text).join('\n') };
 }
 
-export function createNoteSearch(initial: Record<string, Note>) {
+function createNoteSearch() {
   const index = new MiniSearch<ReturnType<typeof searchableNote>>({
     fields: ['title', 'body'],
     tokenize: searchTerms,
     searchOptions: { boost: { title: 3, body: 1 }, fuzzy: 0.2, prefix: true, combineWith: 'AND' },
   });
 
-  index.addAll(Object.values(initial).map(searchableNote));
-
   return {
+    async seed(initial: Record<string, Note>) {
+      await index.addAllAsync(Object.values(initial).map(searchableNote), { chunkSize: 24 });
+    },
     update(previous: Record<string, Note>, next: Record<string, Note>): boolean {
       let changed = false;
       for (const id of Object.keys(previous)) {
@@ -69,4 +70,34 @@ export function createNoteSearch(initial: Record<string, Note>) {
       return index.search(query).map(({ id, terms }) => ({ id: String(id), terms }));
     },
   };
+}
+
+let cachedSearch: Promise<ReturnType<typeof createNoteSearch>> | undefined;
+let indexedPages: Record<string, Note> | undefined;
+
+export async function searchWorkspaceNotes(
+  pages: Record<string, Note>,
+  query: string,
+  signal?: AbortSignal,
+) {
+  if (!cachedSearch) {
+    const search = createNoteSearch();
+    cachedSearch = search
+      .seed(pages)
+      .then(() => {
+        indexedPages = pages;
+        return search;
+      })
+      .catch((error: unknown) => {
+        cachedSearch = undefined;
+        throw error;
+      });
+  }
+  const search = await cachedSearch;
+  if (signal?.aborted) return [];
+  if (indexedPages && pages !== indexedPages) {
+    search.update(indexedPages, pages);
+    indexedPages = pages;
+  }
+  return search.search(query);
 }

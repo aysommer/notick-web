@@ -107,6 +107,17 @@ body {
   }
 }
 
+.notick-tag {
+  min-height: 1.75rem;
+}
+
+@media (pointer: coarse) {
+  .notick-tag {
+    min-height: 2.75rem;
+    min-width: 2.75rem;
+  }
+}
+
 .notick-editor {
   padding-inline-start: max(3.625rem, 8%);
 }

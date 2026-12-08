@@ -1,6 +1,7 @@
 import { createSignal, Show } from 'solid-js';
 import { openContextMenu } from '@/controls/context-menu';
 import { t } from '@/i18n';
+import { getWorkspacePage } from '@/services';
 import { useNotesStore } from '@/store';
 import type { WorkspaceTarget } from '@/types';
 import { operationInfo, operations, type Action, WorkspaceActions } from './WorkspaceActions';
@@ -8,11 +9,13 @@ import { operationInfo, operations, type Action, WorkspaceActions } from './Work
 const [request, setRequest] = createSignal<{ target: WorkspaceTarget; action: Action }>();
 
 export function openWorkspaceContext(event: MouseEvent | KeyboardEvent, target: WorkspaceTarget) {
+  const { notes, folders } = useNotesStore.getState();
+  const favorite = getWorkspacePage(notes, folders, target)?.favorite;
   openContextMenu(
     event,
     t('More page actions'),
     operations(target.kind).map((action) => ({
-      ...operationInfo(action),
+      ...operationInfo(action, favorite),
       run: () => setRequest({ target, action }),
     })),
   );

@@ -3,7 +3,7 @@ import { createEffect, createMemo, createSignal, For, Show } from 'solid-js';
 import { blockCommands } from '@/blocks';
 import { Icon } from '@/controls/icon';
 import { t } from '@/i18n';
-import { WorkspaceLinkPicker } from '@/workspace';
+import { PageTags, WorkspaceLinkPicker } from '@/workspace';
 import { createId } from '@/services';
 import { useNotesStore } from '@/store';
 import type { Block, BlockType, WorkspaceTarget } from '@/types';
@@ -481,7 +481,7 @@ export function BlockEditor(props: { noteId: string }) {
         rows={1}
         aria-label={t('Page title')}
         placeholder={t('Untitled')}
-        class="notick-block-input notick-note-title mb-5 w-full rounded bg-transparent text-3xl font-semibold outline-none sm:text-4xl"
+        class="notick-block-input notick-note-title mb-2 w-full rounded bg-transparent text-3xl font-semibold outline-none sm:text-4xl"
         onKeyDown={(event) => {
           if (event.key === 'Enter' && !event.isComposing) event.preventDefault();
         }}
@@ -496,6 +496,7 @@ export function BlockEditor(props: { noteId: string }) {
           rename(props.noteId, title);
         }}
       />
+      <PageTags target={{ kind: 'note', id: props.noteId }} class="mb-5" />
       <For each={rows().map(({ id }) => id)}>
         {(id) => {
           const block = createMemo(() => byId().get(id)!);

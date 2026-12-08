@@ -6,7 +6,7 @@ import { Topbar } from '@/app';
 import { Icon } from '@/controls/icon';
 import { folderTrail, orderedItems, pageLocations } from '@/services';
 import { useNotesStore } from '@/store';
-import { NewNoteButton, openWorkspaceContext, WorkspaceActions } from '@/workspace';
+import { NewNoteButton, PageTags, openWorkspaceContext, WorkspaceActions } from '@/workspace';
 
 export function FolderView() {
   const params = useParams({ from: '/folder/$folderId' });
@@ -59,6 +59,7 @@ export function FolderView() {
           fallback={<p class="p-6 text-sm text-base-content/60">{t('Page not found.')}</p>}
         >
           <div class="mx-auto w-full max-w-3xl px-3 py-5 sm:px-6 sm:py-8">
+            <PageTags target={{ kind: 'folder', id: params().folderId }} class="mb-5" />
             <Show
               when={subfolders().length + folderNotes().length}
               fallback={<p class="text-sm text-base-content/60">{t('No subpages yet.')}</p>}

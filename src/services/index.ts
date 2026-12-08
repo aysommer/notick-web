@@ -10,8 +10,10 @@ export {
   pageLocations,
   MAX_FOLDER_LEVELS,
 } from './folders';
-export { createNoteSearch, highlightMatches, searchExcerpt, searchTerms } from './search';
+export { searchWorkspaceNotes, highlightMatches, searchExcerpt, searchTerms } from './search';
 export { parseBackup, downloadBackup } from './backup';
 export { createIndexedDbAdapter } from './indexedDb';
 export { dropItems, orderedItems, trashItem, type ItemDrop } from './workspaceItems';
 export { downloadMarkdown, parseMarkdown } from './markdown';
+
+export { collectTags, getWorkspacePage, tagKey, type WorkspacePage } from './pageMetadata';

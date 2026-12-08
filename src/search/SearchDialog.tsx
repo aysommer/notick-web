@@ -1,10 +1,19 @@
 import { isMenuShortcut } from '@/controls/context-menu';
-import { openWorkspaceContext } from '@/workspace';
-import { createMemo, createSignal, createUniqueId, For, onCleanup, onMount, Show } from 'solid-js';
+import { openWorkspaceContext, useWorkspaceTags } from '@/workspace';
+import {
+  createEffect,
+  createMemo,
+  createSignal,
+  createUniqueId,
+  For,
+  onCleanup,
+  onMount,
+  Show,
+} from 'solid-js';
 import { Link } from '@tanstack/solid-router';
 import { Icon } from '@/controls/icon';
 import { t } from '@/i18n';
-import { createNoteSearch, highlightMatches, searchExcerpt } from '@/services';
+import { highlightMatches, searchExcerpt, searchWorkspaceNotes, tagKey } from '@/services';
 import { useNotesStore } from '@/store';
 
 const PAGE_SIZE = 30;
@@ -23,41 +32,72 @@ function Highlight(props: { text: string; terms: ReadonlySet<string> }) {
   );
 }
 
-export function SearchDialog(props: { onClose: () => void }) {
+export function SearchDialog(props: { initialTag?: string; onClose: () => void }) {
   const titleId = createUniqueId();
   const notes = useNotesStore((state) => state.notes);
   const folders = useNotesStore((state) => state.folders);
   const [query, setQuery] = createSignal('');
-  const [revision, setRevision] = createSignal(0);
+  const [selectedTags, setSelectedTags] = createSignal(props.initialTag ? [props.initialTag] : []);
   const [limit, setLimit] = createSignal(PAGE_SIZE);
-  const search = createNoteSearch(useNotesStore.getState().notes);
+  const tags = useWorkspaceTags();
+  const remainingTags = () => {
+    const keys = new Set(selectedTags().map(tagKey));
+    return tags().filter((tag) => !keys.has(tagKey(tag)));
+  };
   let dialog!: HTMLDialogElement;
   let input!: HTMLInputElement;
 
-  onCleanup(
-    useNotesStore.subscribe((next, previous) => {
-      if (next.notes !== previous.notes && search.update(previous.notes, next.notes)) {
-        setRevision((value) => value + 1);
-      }
-    }),
-  );
+  const [textMatches, setTextMatches] = createSignal<
+    Awaited<ReturnType<typeof searchWorkspaceNotes>>
+  >([]);
+  const [indexing, setIndexing] = createSignal(false);
+  const [searchFailed, setSearchFailed] = createSignal(false);
+  createEffect(() => {
+    const value = query().trim();
+    setTextMatches([]);
+    setIndexing(Boolean(value));
+    setSearchFailed(false);
+    if (!value) return;
+
+    const request = new AbortController();
+    onCleanup(() => request.abort());
+    void searchWorkspaceNotes(notes(), value, request.signal)
+      .then((matches) => {
+        if (!request.signal.aborted) setTextMatches(matches);
+      })
+      .catch(() => {
+        if (!request.signal.aborted) setSearchFailed(true);
+      })
+      .finally(() => {
+        if (!request.signal.aborted) setIndexing(false);
+      });
+  });
 
   const results = createMemo(() => {
     const value = query().trim();
-    if (!value) return [];
-    revision();
+    const required = selectedTags().map(tagKey);
+    if (!value && !required.length) return [];
+
+    const matchesTags = (tags: string[] | undefined) => {
+      if (!required.length) return true;
+      const keys = new Set(tags?.map(tagKey));
+      return required.every((key) => keys.has(key));
+    };
     const prefix = value.toLowerCase();
+    const currentNotes = notes();
+    const candidates = value
+      ? textMatches()
+      : Object.keys(currentNotes).map((id) => ({ id, terms: [] as string[] }));
     return [
       ...Object.values(folders())
-        .filter((folder) => folder.name.toLowerCase().startsWith(prefix))
+        .filter(
+          (folder) => folder.name.toLowerCase().startsWith(prefix) && matchesTags(folder.tags),
+        )
         .map((item) => ({ kind: 'folder' as const, item })),
-      ...search
-        .search(value)
-        .flatMap(({ id, terms }) =>
-          Object.hasOwn(notes(), id)
-            ? [{ kind: 'note' as const, item: notes()[id], terms: new Set(terms) }]
-            : [],
-        ),
+      ...candidates.flatMap(({ id, terms }) => {
+        if (!Object.hasOwn(currentNotes, id) || !matchesTags(currentNotes[id].tags)) return [];
+        return [{ kind: 'note' as const, item: currentNotes[id], terms: new Set(terms) }];
+      }),
     ];
   });
 
@@ -131,12 +171,56 @@ export function SearchDialog(props: { onClose: () => void }) {
             <Icon name="close" size={18} />
           </button>
         </div>
+        <Show when={tags().length || selectedTags().length}>
+          <div class="flex shrink-0 flex-wrap items-center gap-2 px-2">
+            <Show when={remainingTags().length}>
+              <select
+                class="select select-sm max-w-full"
+                aria-label={t('Filter by tag')}
+                onChange={(event) => {
+                  const value = event.currentTarget.value;
+                  if (!value) return;
+                  setSelectedTags((current) => [...current, value]);
+                  setLimit(PAGE_SIZE);
+                  event.currentTarget.value = '';
+                }}
+              >
+                <option value="">{t('Filter by tag')}</option>
+                <For each={remainingTags()}>{(tag) => <option value={tag}>{tag}</option>}</For>
+              </select>
+            </Show>
+            <For each={selectedTags()}>
+              {(tag) => (
+                <button
+                  type="button"
+                  class="btn btn-ghost btn-sm max-w-full gap-1 rounded-full bg-(--notick-panel)"
+                  aria-label={t('Remove tag filter {tag}', { tag })}
+                  onClick={() => {
+                    setSelectedTags((current) => current.filter((name) => name !== tag));
+                    setLimit(PAGE_SIZE);
+                  }}
+                >
+                  <span class="truncate">{tag}</span>
+                  <Icon name="close" class="shrink-0" size={12} />
+                </button>
+              )}
+            </For>
+          </div>
+        </Show>
         <div class="min-h-0 overflow-y-auto overscroll-contain px-1 pb-1">
           <Show
             when={results().length}
             fallback={
               <p role="status" class="px-3 py-4 text-sm text-base-content/75">
-                {t(query().trim() ? 'No matching pages.' : 'Enter a title or text to search.')}
+                {t(
+                  searchFailed()
+                    ? 'Search is unavailable. Try again.'
+                    : indexing()
+                      ? 'Searching pages…'
+                      : query().trim() || selectedTags().length
+                        ? 'No matching pages.'
+                        : 'Enter a title or text to search.',
+                )}
               </p>
             }
           >
