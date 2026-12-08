@@ -1,0 +1,50 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function owns(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+    function validManifest(data) {
+      return data.revision is string
+        && data.revision.matches('^[a-f0-9]{64}$')
+        && data.manifest is string
+        && data.manifest.size() < 850000;
+    }
+    function validRecord(id) {
+      return id.matches('^[a-f0-9]{64}-[0-9]+$')
+        && request.resource.data.keys().hasOnly(['payload'])
+        && request.resource.data.payload is string
+        && request.resource.data.payload.size() <= 160000;
+    }
+    match /users/{uid}/workspaces/v1 {
+      allow get: if owns(uid);
+      allow create, update: if owns(uid)
+        && request.resource.data.keys().hasOnly(['revision', 'manifest', 'generation'])
+        && request.resource.data.generation is string
+        && request.resource.data.generation.size() == 36
+        && validManifest(request.resource.data);
+
+      match /records/{id} {
+        allow get: if owns(uid);
+        allow create: if owns(uid) && validRecord(id);
+        allow update: if owns(uid) && resource.data == request.resource.data;
+        allow delete: if owns(uid);
+      }
+
+      match /conflicts/{id} {
+        allow get, list: if owns(uid);
+        allow create: if owns(uid)
+          && id == request.resource.data.revision
+          && request.resource.data.keys().hasOnly(['revision', 'manifest', 'savedAt'])
+          && validManifest(request.resource.data)
+          && request.resource.data.savedAt is int;
+
+        match /records/{recordId} {
+          allow get: if owns(uid);
+          allow create: if owns(uid) && validRecord(recordId);
+          allow update: if owns(uid) && resource.data == request.resource.data;
+        }
+      }
+    }
+  }
+}

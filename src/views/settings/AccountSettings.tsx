@@ -1,17 +1,16 @@
-import { FirebaseError, initializeApp } from 'firebase/app';
+import { FirebaseError } from 'firebase/app';
 import {
-  getAuth,
   GoogleAuthProvider,
   onAuthStateChanged,
   signInWithPopup,
   signOut,
   type User,
 } from 'firebase/auth';
-import { createSignal, onCleanup, onMount, Show } from 'solid-js';
+import { createSignal, lazy, onCleanup, onMount, Show, Suspense } from 'solid-js';
 import { t } from '@/i18n';
-import { firebaseConfig } from './firebaseConfig';
-
-const auth = firebaseConfig ? getAuth(initializeApp(firebaseConfig)) : undefined;
+import { AccountAvatar } from '@/account/AccountAvatar';
+import { auth } from '@/account/session';
+const CloudSettings = lazy(() => import('./CloudSettings'));
 
 export default function AccountSettings() {
   const [user, setUser] = createSignal<User | null>(null);
@@ -60,14 +59,19 @@ export default function AccountSettings() {
   }
 
   return (
-    <section class="flex flex-col gap-3 p-4" aria-busy={loading() || busy()}>
+    <section id="account" class="flex flex-col gap-3 p-4" aria-busy={loading() || busy()}>
       <div class="flex flex-wrap items-center justify-between gap-3">
-        <div class="min-w-0">
-          <h2 class="font-medium">{t('Account')}</h2>
-          <Show when={user()}>
-            {(account) => <p class="break-all text-sm">{account().email}</p>}
-          </Show>
-        </div>
+        <Show when={user()} keyed fallback={<h2 class="font-medium">{t('Account')}</h2>}>
+          {(account) => (
+            <div class="flex min-w-0 items-center gap-3">
+              <AccountAvatar account={account} class="size-10" />
+              <div class="min-w-0">
+                <h2 class="font-medium">{account.displayName || t('Account')}</h2>
+                <p class="break-all text-sm text-base-content/70">{account.email}</p>
+              </div>
+            </div>
+          )}
+        </Show>
         <button
           type="button"
           class="btn btn-ghost"
@@ -77,7 +81,16 @@ export default function AccountSettings() {
           {t(user() ? 'Sign out' : 'Sign in with Google')}
         </button>
       </div>
-      <p class="text-sm text-base-content/70">{t('Pages are stored in this browser.')}</p>
+      <Show
+        when={user()}
+        fallback={
+          <p class="text-sm text-base-content/70">{t('Pages are stored in this browser.')}</p>
+        }
+      >
+        <Suspense>
+          <CloudSettings />
+        </Suspense>
+      </Show>
       <Show when={error()}>
         {(message) => (
           <p class="text-sm" role="alert">

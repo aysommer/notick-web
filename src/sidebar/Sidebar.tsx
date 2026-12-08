@@ -1,8 +1,9 @@
 import { isMenuShortcut } from '@/controls/context-menu';
-import { createEffect, createMemo, createSignal, on, Show } from 'solid-js';
+import { createEffect, createMemo, createSignal, lazy, on, Show, Suspense } from 'solid-js';
 import { Portal } from 'solid-js/web';
 import { Link, useParams } from '@tanstack/solid-router';
 import { Icon } from '@/controls/icon';
+import { firebaseConfig } from '@/account/firebaseConfig';
 import { language, t } from '@/i18n';
 import {
   canCreateFolder,
@@ -17,6 +18,8 @@ import { NewNoteButton, openWorkspaceContext } from '@/workspace';
 import { SidebarList } from './SidebarList';
 import type { WorkspaceTarget } from '@/types';
 import { sidebarTree, type SidebarRow, type SidebarNote } from './sidebarRows';
+
+const AccountMenu = lazy(() => import('@/account/AccountMenu'));
 
 const rowClass = 'flex h-full min-w-0 flex-1 items-center gap-2 rounded-lg px-1 text-left text-sm';
 
@@ -432,7 +435,12 @@ export function Sidebar() {
             {t('Move to workspace root')}
           </div>
         </Show>
-        <div class="flex justify-end px-3 py-2">
+        <div class="flex items-center justify-end gap-1 px-3 py-2">
+          <Show when={firebaseConfig}>
+            <Suspense>
+              <AccountMenu onSettings={closeOnMobile} />
+            </Suspense>
+          </Show>
           <Link
             to="/trash"
             class="btn btn-ghost btn-sm btn-square notick-touch-square"

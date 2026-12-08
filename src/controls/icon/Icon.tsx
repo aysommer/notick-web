@@ -10,6 +10,7 @@ export interface IconProps {
  */
 const PATHS: Record<string, string> = {
   'panel-left': 'M3 3h18v18H3V3m6 0v18', // simplified sidebar toggle
+  'log-out': 'M10 17v4H4V3h6v4m4 1 4 4-4 4m-6-4h10',
   trash: 'M3 6h18M8 6V3h8v3m3 0-1 15H6L5 6m5 4v7m4-7v7',
   edit: 'M12 20h9M16 4l4 4L9 19l-5 1 1-5L16 4Z',
   'chevron-right': 'm9 6 6 6-6 6',

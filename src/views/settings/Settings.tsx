@@ -1,7 +1,7 @@
 import { lazy, Show, Suspense } from 'solid-js';
 import { language, setLanguage, setTheme, t, theme, type Language, type Theme } from '@/i18n';
 import { WorkspaceBackup } from '@/workspace';
-import { firebaseConfig } from './firebaseConfig';
+import { firebaseConfig } from '@/account/firebaseConfig';
 
 const AccountSettings = lazy(() => import('./AccountSettings'));
 

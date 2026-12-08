@@ -46,10 +46,42 @@ const saveMessages = {
   failed: 'Could not save your pages. Changes are still in this tab. Try saving again.',
 };
 
-const storage = createIndexedDbAdapter(
-  (result) => useNotesStore.setState({ saveError: saveMessages[result] }),
-  (recoveryDocument) => useNotesStore.setState({ recoveryDocument }),
-);
+function makeStorage(scope?: string) {
+  return createIndexedDbAdapter(
+    (result) => useNotesStore.setState({ saveError: saveMessages[result] }),
+    (recoveryDocument) => useNotesStore.setState({ recoveryDocument }),
+    scope,
+  );
+}
+
+const localStorageAdapter = makeStorage();
+let storage = localStorageAdapter;
+
+export function selectWorkspaceStorage(scope: string) {
+  storage = makeStorage(scope);
+}
+
+export function getCloudRevision() {
+  return storage.getCloudRevision();
+}
+
+export async function loadLocalWorkspace() {
+  return localStorageAdapter.load();
+}
+
+export function workspaceIsCurrent(doc: NotickDocument) {
+  const state = useNotesStore.getState();
+  return (
+    doc.notes === state.notes &&
+    doc.folders === state.folders &&
+    (doc.trash === state.trash || (!doc.trash && state.trash.length === 0))
+  );
+}
+
+export function applyCloudWorkspace(doc: NotickDocument, revision: string | null) {
+  void storage.save(doc, revision);
+  if (!workspaceIsCurrent(doc)) useNotesStore.getState().hydrate(doc);
+}
 
 /** Writes any queued document immediately (used on page unload). */
 export function flushStorage(onHide = false): Promise<void> {

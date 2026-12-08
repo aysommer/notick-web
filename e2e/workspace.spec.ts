@@ -179,6 +179,7 @@ test('finds edited block text and reopens the note from search results', async (
   await editor.fill('A resilient fox carries documents.');
 
   await page.goto('/');
+  await expect(page.getByRole('button', { name: 'Search', exact: true })).toBeVisible();
   await page.keyboard.press('Control+k');
   const dialog = page.getByRole('dialog', { name: 'Search' });
   const search = dialog.getByRole('searchbox');

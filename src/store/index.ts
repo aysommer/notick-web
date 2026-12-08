@@ -6,4 +6,9 @@ export {
   loadStoredDocument,
   getWorkspaceDocument,
   replaceWorkspace,
+  selectWorkspaceStorage,
+  getCloudRevision,
+  loadLocalWorkspace,
+  workspaceIsCurrent,
+  applyCloudWorkspace,
 } from './notes.store';

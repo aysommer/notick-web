@@ -1,0 +1,8 @@
+{
+  "indexes": [],
+  "fieldOverrides": [
+    { "collectionGroup": "workspaces", "fieldPath": "manifest", "indexes": [] },
+    { "collectionGroup": "records", "fieldPath": "payload", "indexes": [] },
+    { "collectionGroup": "conflicts", "fieldPath": "manifest", "indexes": [] }
+  ]
+}

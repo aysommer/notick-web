@@ -12,6 +12,7 @@ const DEBOUNCE_MS = 250;
 interface Snapshot {
   revision: string;
   doc: NotickDocument;
+  cloudRevision?: string | null;
 }
 
 interface Checkpoint {
@@ -32,10 +33,13 @@ function readSnapshot(raw: unknown): Snapshot {
   }
   const doc = normalizeDocument(raw.doc);
   if (!doc) throw new Error('Invalid stored document');
-  return { revision: raw.revision, doc };
+  const cloudRevision = 'cloudRevision' in raw ? raw.cloudRevision : undefined;
+  if (cloudRevision !== undefined && cloudRevision !== null && typeof cloudRevision !== 'string')
+    throw new Error('Invalid cloud revision');
+  return { revision: raw.revision, doc, cloudRevision };
 }
 
-function readLegacyDocument() {
+function readLegacyDocument(): Snapshot | null {
   const raw = localStorage.getItem(STORAGE_KEY);
   if (raw === null) return null;
   const doc = normalizeDocument(JSON.parse(raw));
@@ -43,9 +47,9 @@ function readLegacyDocument() {
   return { revision: createId(), doc };
 }
 
-function readCheckpoint(): Checkpoint | null {
+function readCheckpoint(key: string): Checkpoint | null {
   try {
-    const raw = sessionStorage.getItem(CHECKPOINT_KEY);
+    const raw = sessionStorage.getItem(key);
     if (!raw) return null;
     const value = JSON.parse(raw);
     if (
@@ -84,12 +88,13 @@ function openDatabase(): Promise<IDBDatabase> {
 /** Read the revision and write the document in one transaction. */
 function updateDatabase<T>(
   db: IDBDatabase,
+  key: string,
   update: (current: Snapshot | undefined, store: IDBObjectStore) => T,
 ): Promise<T> {
   return new Promise((resolve, reject) => {
     const transaction = db.transaction(STORE, 'readwrite');
     const store = transaction.objectStore(STORE);
-    const request = store.get(KEY);
+    const request = store.get(key);
     let result: T;
     let cause: unknown;
     request.onsuccess = () => {
@@ -108,7 +113,16 @@ function updateDatabase<T>(
 export function createIndexedDbAdapter(
   onSaveResult: (result: SaveResult) => void,
   onRecovery: (doc: NotickDocument) => void,
-): StorageAdapter & { checkpoint(): void; clearRecovery(): void } {
+  scope?: string,
+): StorageAdapter & {
+  checkpoint(): void;
+  clearRecovery(): void;
+  getCloudRevision(): string | null;
+  save(doc: NotickDocument, cloudRevision?: string | null): Promise<void>;
+} {
+  const key = scope ? 'account:' + scope : KEY;
+  const checkpointKey = scope ? CHECKPOINT_KEY + ':' + scope : CHECKPOINT_KEY;
+  let cloudRevision: string | null = null;
   let database: Promise<IDBDatabase> | undefined;
   let revision: string | null = null;
   let pending: Snapshot | null = null;
@@ -119,7 +133,7 @@ export function createIndexedDbAdapter(
 
   function clearCheckpoint() {
     try {
-      sessionStorage.removeItem(CHECKPOINT_KEY);
+      sessionStorage.removeItem(checkpointKey);
     } catch {
       // IndexedDB remains the source of truth when session storage is disabled.
     }
@@ -138,10 +152,10 @@ export function createIndexedDbAdapter(
   async function write(snapshot: Snapshot, base: string | null): Promise<SaveResult> {
     try {
       const db = await (database ??= openDatabase());
-      return await updateDatabase(db, (current, store) => {
+      return await updateDatabase(db, key, (current, store) => {
         if (current && typeof current.revision !== 'string') return 'failed';
         if ((current?.revision ?? null) !== base) return 'conflict';
-        store.put(snapshot, KEY);
+        store.put(snapshot, key);
         return 'saved';
       });
     } catch {
@@ -182,9 +196,10 @@ export function createIndexedDbAdapter(
   return {
     async load() {
       const db = await (database ??= openDatabase());
-      const checkpoint = readCheckpoint();
-      const { stored, recovery } = await updateDatabase(db, (raw, store) => {
-        const current = raw === undefined ? readLegacyDocument() : readSnapshot(raw);
+      const checkpoint = readCheckpoint(checkpointKey);
+      const { stored, recovery } = await updateDatabase(db, key, (raw, store) => {
+        const current =
+          raw === undefined ? (scope ? null : readLegacyDocument()) : readSnapshot(raw);
         let stored = current;
         let recovery: NotickDocument | null = null;
         if (checkpoint && current?.revision !== checkpoint.snapshot.revision) {
@@ -198,10 +213,11 @@ export function createIndexedDbAdapter(
             recovery = checkpoint.snapshot.doc;
           }
         }
-        if (stored && (raw === undefined || stored !== current)) store.put(stored, KEY);
+        if (stored && (raw === undefined || stored !== current)) store.put(stored, key);
         return { stored, recovery };
       });
       revision = stored?.revision ?? null;
+      cloudRevision = stored?.cloudRevision ?? null;
       if (recovery) {
         recoveryAvailable = true;
         onRecovery(recovery);
@@ -211,8 +227,11 @@ export function createIndexedDbAdapter(
       return stored?.doc ?? null;
     },
 
-    async save(doc) {
-      pending = { revision: createId(), doc };
+    getCloudRevision: () => cloudRevision,
+
+    async save(doc: NotickDocument, nextCloudRevision: string | null = cloudRevision) {
+      cloudRevision = nextCloudRevision;
+      pending = { revision: createId(), doc, cloudRevision };
       schedule();
     },
 
@@ -221,7 +240,7 @@ export function createIndexedDbAdapter(
     async replace(doc) {
       cancelTimer();
       while (inFlight) await inFlight.promise;
-      const result = await startWrite({ revision: createId(), doc }, true);
+      const result = await startWrite({ revision: createId(), doc, cloudRevision }, true);
       if (pending && timer === undefined) schedule();
       return result;
     },
@@ -230,7 +249,7 @@ export function createIndexedDbAdapter(
       if (!pending || recoveryAvailable) return;
       try {
         sessionStorage.setItem(
-          CHECKPOINT_KEY,
+          checkpointKey,
           JSON.stringify({
             base: revision,
             inFlight: inFlight?.editRevision ?? null,

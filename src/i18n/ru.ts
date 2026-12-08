@@ -16,6 +16,27 @@ export const russian: Record<string, string> = {
   Breadcrumb: 'Путь',
   'Workspace home': 'На главную',
   Account: 'Аккаунт',
+  'Syncing pages…': 'Синхронизация страниц…',
+  'Pages are synced.': 'Страницы синхронизированы.',
+  'Offline. Edits are saved on this device.': 'Нет сети. Правки сохраняются на этом устройстве.',
+  'Could not sync. Edits are saved on this device.':
+    'Синхронизация не удалась. Правки сохранены на этом устройстве.',
+  'Retry sync': 'Повторить синхронизацию',
+  'Copy local pages': 'Скопировать локальные страницы',
+  Copy: 'Скопировать',
+  'Conflicting versions': 'Конфликтующие версии',
+  'Recover copies': 'Восстановить копии',
+  'Recover changed pages as copies or download the complete workspace backup.':
+    'Восстановите копии изменённых страниц или скачайте резервную копию всей рабочей области.',
+  'Changed pages will be copied to the workspace root. The current pages will keep their content.':
+    'Копии изменённых страниц появятся в корне рабочей области. Текущие страницы сохранят своё содержимое.',
+  'Recovered pages were added at the workspace root.':
+    'Восстановленные страницы добавлены в корень рабочей области.',
+  'No new pages to recover.': 'Новых страниц для восстановления нет.',
+  'Could not recover pages. Try again online.':
+    'Не удалось восстановить страницы. Подключитесь к сети и попробуйте ещё раз.',
+  'Copy pages from this browser to your account. Existing pages in your account keep their content.':
+    'Страницы из этого браузера будут скопированы в аккаунт. Содержимое уже существующих страниц в аккаунте сохранится.',
   'Sign in with Google': 'Войти через Google',
   'Sign out': 'Выйти',
   'Allow pop-ups in your browser to sign in.': 'Разрешите всплывающие окна в браузере для входа.',

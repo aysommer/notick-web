@@ -1,8 +1,9 @@
 import { t } from '@/i18n';
+import { firebaseConfig } from '@/account/firebaseConfig';
 import { createSignal, onCleanup, onMount, Show } from 'solid-js';
 import { RouterProvider } from '@tanstack/solid-router';
 import { router } from '@/routes/router';
-import { useNotesStore, flushStorage, loadStoredDocument } from '@/store';
+import { useNotesStore, flushStorage, loadStoredDocument, selectWorkspaceStorage } from '@/store';
 import { createEmptyDocument, createSeedDocument } from '@/services';
 
 export function App() {
@@ -11,12 +12,46 @@ export function App() {
   const hydrated = useNotesStore((s) => s.hydrated);
   const [loadError, setLoadError] = createSignal(false);
 
+  let cancelled = false;
+  let stopAuth: (() => void) | undefined;
+  let stopSync: (() => void) | undefined;
+  onCleanup(() => {
+    cancelled = true;
+    stopAuth?.();
+    stopSync?.();
+  });
+
   onMount(async () => {
     try {
+      const session = firebaseConfig ? await import('@/account/session') : undefined;
+      const auth = session?.auth;
+      await auth?.authStateReady();
+      const uid = auth?.currentUser?.uid;
+      const scope = uid && firebaseConfig ? firebaseConfig.projectId + ':' + uid : undefined;
+      if (cancelled) return;
+      if (scope) selectWorkspaceStorage(scope);
+      if (auth) {
+        const { onAuthStateChanged } = await import('firebase/auth');
+        if (cancelled) return;
+        stopAuth = onAuthStateChanged(auth, (account) => {
+          if (cancelled || account?.uid === uid) return;
+          cancelled = true;
+          stopSync?.();
+          useNotesStore.setState({ hydrated: false });
+          void flushStorage(true).finally(() => window.location.reload());
+        });
+      }
       const stored = await loadStoredDocument();
-      const doc = stored ?? (import.meta.env.DEV ? createSeedDocument() : createEmptyDocument());
+      if (cancelled) return;
+      const doc =
+        stored ?? (!scope && import.meta.env.DEV ? createSeedDocument() : createEmptyDocument());
       hydrate(doc);
+      if (uid && scope) {
+        const { startWorkspaceSync } = await import('@/account/workspaceSync');
+        if (!cancelled) stopSync = startWorkspaceSync(uid, scope);
+      }
     } catch (error) {
+      if (cancelled) return;
       console.warn('notick: failed to load document', error);
       setLoadError(true);
     }

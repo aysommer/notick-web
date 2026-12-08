@@ -38,6 +38,26 @@ Add `localhost` for local development if it is missing. In Notick, open
 **Settings → Account** to sign in or out. Without Firebase configuration,
 the Account section is hidden.
 
+## Cloud workspaces
+
+Create a Firestore database and deploy the owner-only rules and index exemptions
+before enabling cloud workspaces for a Firebase project:
+
+```sh
+npx firebase-tools deploy --only firestore:rules,firestore:indexes --project YOUR_PROJECT_ID
+```
+
+After signing in, use **Settings → Copy local pages** to copy pages into the
+account. Notick keeps the guest workspace and a separate local cache per account
+in IndexedDB. Pending changes are retried when connectivity returns. If the
+cloud workspace and the local workspace diverge, **Settings → Conflicting
+versions** lets you recover changed pages as copies or download the full backup.
+
+For local Firebase checks, start the Auth and Firestore emulators with
+`npx firebase-tools emulators:start --only auth,firestore --project demo-notick`.
+Use a demo Firebase web config and set `VITE_FIREBASE_USE_EMULATORS=true`
+when running the Vite development server. Production builds ignore that flag.
+
 ## Project structure
 
 Each feature lives in its own folder and exposes its public API through `index.ts`:
