@@ -1,13 +1,11 @@
 import { createSignal, onCleanup, onMount, Show } from 'solid-js';
-import { useOpenSettings } from '@/routes/settingsLocation';
 import { onAuthStateChanged, signOut, type User } from 'firebase/auth';
 import { Icon } from '@/controls/icon';
 import { t } from '@/i18n';
 import { AccountAvatar } from './AccountAvatar';
 import { auth } from './session';
 
-export default function AccountMenu(props: { onSettings: () => void }) {
-  const openSettings = useOpenSettings();
+export default function AccountMenu() {
   const [account, setAccount] = createSignal<User | null>(auth?.currentUser ?? null);
   const [error, setError] = createSignal(false);
   const [busy, setBusy] = createSignal(false);
@@ -58,19 +56,6 @@ export default function AccountMenu(props: { onSettings: () => void }) {
               <p class="truncate text-sm font-medium">{user.displayName || t('Account')}</p>
               <p class="break-all text-xs text-base-content/70">{user.email}</p>
             </div>
-            <button
-              type="button"
-              aria-haspopup="dialog"
-              class="btn btn-ghost btn-sm w-full justify-start"
-              onClick={(event) => {
-                event.currentTarget.closest('details')?.removeAttribute('open');
-                props.onSettings();
-                openSettings('account');
-              }}
-            >
-              <Icon name="settings" size={16} />
-              {t('Settings')}
-            </button>
             <button
               type="button"
               class="btn btn-ghost btn-sm w-full justify-start"

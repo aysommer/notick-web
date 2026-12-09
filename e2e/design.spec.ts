@@ -145,10 +145,6 @@ test('matches the sidebar row height and uses the same Russian date format for h
   await expect(tooltip).toBeVisible();
   await expect(tooltip.locator('time')).toHaveText(/2026, \d{2}:\d{2}$/);
   expect((await tooltip.boundingBox())!.height).toBe((await row.boundingBox())!.height);
-  const trash = page.getByRole('link', { name: 'Корзина' });
-  await expect(trash).toHaveText('Корзина');
-  expect((await trash.boundingBox())!.x).toBeLessThan(30);
-
   const editor = page.locator('[data-block-input]');
   await editor.fill('Edit for history');
   await page.getByRole('main').getByLabel('Действия со страницей').click();
@@ -159,10 +155,7 @@ test('matches the sidebar row height and uses the same Russian date format for h
   );
 });
 
-test('keeps Trash after a short list and visible while scrolling a long list', async ({
-  browser,
-  baseURL,
-}) => {
+test('keeps Trash in the workspace menu when the page list grows', async ({ browser, baseURL }) => {
   for (const count of [2, 140]) {
     const page = await browser.newPage({ baseURL, viewport: { width: 1100, height: 720 } });
     try {
@@ -189,27 +182,28 @@ test('keeps Trash after a short list and visible while scrolling a long list', a
       await page.goto('/');
       const list = page.getByRole('navigation', { name: 'Workspace' });
       await expect(list.getByRole('link', { name: 'Page 0', exact: true })).toBeVisible();
+      const menu = page.getByRole('button', { name: 'Workspace menu', exact: true });
       const trash = page.getByRole('link', { name: 'Trash', exact: true });
-      const sidebar = page.getByRole('complementary');
-      const initial = (await trash.boundingBox())!;
-      const listBounds = (await list.boundingBox())!;
-      const sidebarBounds = (await sidebar.boundingBox())!;
-      expect(initial.y - (listBounds.y + listBounds.height)).toBeLessThan(12);
-      if (count === 2) {
-        expect(
-          sidebarBounds.y + sidebarBounds.height - (initial.y + initial.height),
-        ).toBeGreaterThan(100);
-      } else {
-        expect(sidebarBounds.y + sidebarBounds.height - (initial.y + initial.height)).toBeLessThan(
-          12,
-        );
+      const initial = (await menu.boundingBox())!;
+      const sidebar = (await page.getByRole('complementary').boundingBox())!;
+      expect(sidebar.y + sidebar.height - (initial.y + initial.height)).toBeLessThan(20);
+      await expect(trash).toHaveCount(0);
+      if (count > 2) {
         await list.evaluate((element) => {
           element.scrollTop = element.scrollHeight;
         });
         await expect(list.getByRole('link', { name: 'Page 139', exact: true })).toBeInViewport();
-        await expect(trash).toBeInViewport();
-        expect((await trash.boundingBox())!.y).toBe(initial.y);
+        expect((await menu.boundingBox())!.y).toBe(initial.y);
       }
+      await menu.press('Enter');
+      await expect(trash).toBeVisible();
+      expect((await trash.boundingBox())!.y).toBeLessThan(initial.y);
+      await page.keyboard.press('Escape');
+      await expect(trash).toHaveCount(0);
+      await expect(menu).toBeFocused();
+      await menu.click();
+      await trash.click();
+      await expect(page.getByRole('heading', { name: 'Trash', exact: true })).toBeVisible();
     } finally {
       await page.close();
     }

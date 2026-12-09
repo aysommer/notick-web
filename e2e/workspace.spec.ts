@@ -179,6 +179,7 @@ test('round-trips JSON and keeps the workspace when a backup is invalid', async 
   await page.getByRole('menuitem', { name: 'Delete' }).click();
   await dialog.getByRole('button', { name: 'Delete', exact: true }).click();
   await expect(sidebar.getByRole('link', { name: 'Plan 📚' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Workspace menu', exact: true }).click();
   await page.getByRole('link', { name: 'Trash', exact: true }).click();
   await page.reload();
   await page.getByRole('button', { name: 'Restore' }).click();

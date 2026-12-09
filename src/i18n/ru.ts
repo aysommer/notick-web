@@ -74,6 +74,7 @@ export const russian: Record<string, string> = {
   'Import Markdown': 'Загрузить Markdown',
   'Invalid Notick Markdown workspace.': 'Некорректный файл рабочей области Notick.',
   Workspace: 'Рабочая область',
+  'Workspace menu': 'Меню рабочей области',
   Breadcrumb: 'Путь',
   'Workspace home': 'На главную',
   Account: 'Аккаунт',

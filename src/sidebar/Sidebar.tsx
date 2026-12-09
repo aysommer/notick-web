@@ -21,6 +21,7 @@ import {
   useFavoritePages,
 } from '@/workspace';
 import { SidebarList } from './SidebarList';
+import { WorkspaceMenu } from './WorkspaceMenu';
 import type { WorkspaceTarget } from '@/types';
 import { sidebarTree, type SidebarRow, type SidebarNote } from './sidebarRows';
 
@@ -468,21 +469,16 @@ export function Sidebar() {
             {t('Move to workspace root')}
           </div>
         </Show>
-        <Show when={hydrated()}>
-          <div class="shrink-0 px-3 py-1">
-            <Link to="/trash" class="btn btn-ghost btn-sm gap-2 px-2" onClick={closeOnMobile}>
-              <Icon name="trash" size={17} />
-              {t('Trash')}
-            </Link>
-          </div>
-        </Show>
-        <Show when={accountActive()}>
-          <div class="mt-auto flex h-[60px] shrink-0 items-center px-3">
+        <div class="mt-auto flex h-[60px] shrink-0 items-center gap-1 px-3">
+          <Show when={accountActive()}>
             <Suspense>
-              <AccountMenu onSettings={closeOnMobile} />
+              <AccountMenu />
             </Suspense>
-          </div>
-        </Show>
+          </Show>
+          <Show when={hydrated()}>
+            <WorkspaceMenu onNavigate={closeOnMobile} />
+          </Show>
+        </div>
       </aside>
     </Show>
   );
