@@ -98,10 +98,10 @@ test('combines tag filters with text and updates the reused index after edits', 
 
   await goHome(page);
   await page.getByRole('button', { name: 'Manage tags' }).click();
-  await page.getByRole('button', { name: 'Rename tag Work' }).click();
-  const rename = page.getByRole('dialog', { name: 'Rename tag Work' });
+  await page.getByRole('button', { name: 'Edit tag Work' }).click();
+  const rename = page.getByRole('dialog', { name: 'Edit tag Work' });
   await rename.getByLabel('Tag name').fill('Office');
-  await rename.getByRole('button', { name: 'Rename', exact: true }).click();
+  await rename.getByRole('button', { name: 'Save', exact: true }).click();
   await page.getByRole('button', { name: 'Office', exact: true }).click();
   await expect(search.getByRole('link')).toHaveCount(2);
   await search.getByRole('button', { name: 'Close search' }).click();

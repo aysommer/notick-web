@@ -3,7 +3,6 @@ import { createEffect, createMemo, createSignal, lazy, on, Show, Suspense } from
 import { Portal } from 'solid-js/web';
 import { Link, useParams } from '@tanstack/solid-router';
 import { Icon } from '@/controls/icon';
-import { firebaseConfig } from '@/account/firebaseConfig';
 import { formatDateTime, t } from '@/i18n';
 import {
   canCreateFolder,
@@ -33,6 +32,7 @@ export function Sidebar() {
   const hydrated = useNotesStore((state) => state.hydrated);
   const favorites = useFavoritePages();
   const params = useParams({ strict: false });
+  const accountActive = useUiStore((state) => state.accountActive);
   const sidebarOpen = useUiStore((state) => state.sidebarOpen);
   const setSidebarOpen = useUiStore((state) => state.setSidebarOpen);
   const notes = useNotesStore((state) => state.notes);
@@ -468,23 +468,21 @@ export function Sidebar() {
             {t('Move to workspace root')}
           </div>
         </Show>
-        <div class="flex h-[60px] shrink-0 items-center gap-1 px-3">
-          <Link
-            to="/trash"
-            class="btn btn-ghost btn-sm notick-touch-square shrink-0 gap-2 px-2"
-            onClick={closeOnMobile}
-          >
-            <Icon name="trash" size={17} />
-            {t('Trash')}
-          </Link>
-          <div class="flex min-w-0 flex-1 items-center">
-            <Show when={firebaseConfig}>
-              <Suspense>
-                <AccountMenu onSettings={closeOnMobile} />
-              </Suspense>
-            </Show>
+        <Show when={hydrated()}>
+          <div class="shrink-0 px-3 py-1">
+            <Link to="/trash" class="btn btn-ghost btn-sm gap-2 px-2" onClick={closeOnMobile}>
+              <Icon name="trash" size={17} />
+              {t('Trash')}
+            </Link>
           </div>
-        </div>
+        </Show>
+        <Show when={accountActive()}>
+          <div class="mt-auto flex h-[60px] shrink-0 items-center px-3">
+            <Suspense>
+              <AccountMenu onSettings={closeOnMobile} />
+            </Suspense>
+          </div>
+        </Show>
       </aside>
     </Show>
   );

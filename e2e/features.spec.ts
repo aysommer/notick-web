@@ -57,7 +57,8 @@ test('shows the same workspace shell before and after stored pages load', async 
   const banner = page.getByRole('banner');
   const sidebar = page.getByRole('navigation', { name: 'Workspace' });
   await expect(banner.getByRole('link', { name: 'notick' })).toBeVisible();
-  await expect(sidebar).toBeVisible();
+  await expect(page.getByRole('complementary')).toBeVisible();
+  await expect(sidebar).toBeAttached();
   await expect(banner.getByRole('button', { name: 'Search', exact: true })).toBeDisabled();
   await expect(page.getByRole('button', { name: 'New page' })).toBeDisabled();
   await expect(main).toHaveAttribute('aria-busy', 'true');

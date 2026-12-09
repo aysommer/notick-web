@@ -52,7 +52,7 @@ interface NotesState {
   addTag: (target: WorkspaceTarget, name: string, color?: TagColor | '') => boolean;
   setTagColor: (name: string, color: TagColor | '') => void;
   removeTag: (target: WorkspaceTarget, tag: string) => void;
-  changeTag: (tag: string, name?: string) => boolean;
+  changeTag: (tag: string, name?: string, color?: TagColor | '') => boolean;
   createNote: (folderId: string | null) => Note | undefined;
   duplicateNote: (id: string, title: string) => Promise<Note | undefined>;
   saveTemplate: (id: string, title: string) => Promise<boolean>;
@@ -235,6 +235,15 @@ function matchesTarget(entry: TrashEntry, target: WorkspaceTarget) {
   return entry.target.kind === target.kind && entry.target.id === target.id;
 }
 
+function tagPaletteWithColor(tagColors: TagColors, key: string, color: TagColor | '') {
+  const previous = Object.hasOwn(tagColors, key) ? tagColors[key] : '';
+  if (previous === color) return tagColors;
+  if (color) return { ...tagColors, [key]: color };
+  const updated = { ...tagColors };
+  delete updated[key];
+  return updated;
+}
+
 export const useNotesStore = create<NotesState>((set, get) => ({
   notes: {},
   folders: {},
@@ -265,10 +274,10 @@ export const useNotesStore = create<NotesState>((set, get) => ({
 
   setTagColor: (name, color) => {
     const key = tagKey(name);
+    if (!key) return;
     const { tagColors } = get();
-    if (!key || (Object.hasOwn(tagColors, key) ? tagColors[key] : '') === color) return;
-    const updated = color ? { ...tagColors, [key]: color } : { ...tagColors };
-    if (!color) delete updated[key];
+    const updated = tagPaletteWithColor(tagColors, key, color);
+    if (updated === tagColors) return;
     set({ tagColors: updated });
     persist(get);
   },
@@ -297,7 +306,7 @@ export const useNotesStore = create<NotesState>((set, get) => ({
     }
   },
 
-  changeTag: (tag, name) => {
+  changeTag: (tag, name, color) => {
     const key = tagKey(tag);
     const replacement = name?.trim();
     if (!key || replacement === '') return false;
@@ -313,6 +322,7 @@ export const useNotesStore = create<NotesState>((set, get) => ({
     function transform<T extends Pick<WorkspacePage, 'tags' | 'updatedAt'>>(
       pages: Record<string, T>,
     ) {
+      if (replacement === tag) return pages;
       const entries = Object.entries(pages);
       let changed = false;
       const updated = entries.map(([id, page]) => {
@@ -346,6 +356,9 @@ export const useNotesStore = create<NotesState>((set, get) => ({
       if (replacementKey && !Object.hasOwn(tagColors, replacementKey))
         tagColors = { ...tagColors, [replacementKey]: tagColors[key] };
       delete tagColors[key];
+    }
+    if (replacementKey && color !== undefined) {
+      tagColors = tagPaletteWithColor(tagColors, replacementKey, color);
     }
     if (
       notes !== state.notes ||

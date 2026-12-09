@@ -5,6 +5,7 @@ let recentKey = 'notick:recent:guest';
 const RECENT_LIMIT = 20;
 
 interface UiState {
+  accountActive: boolean;
   sidebarOpen: boolean;
   search: { tag?: string } | null;
   openSearch: (tag?: string) => void;
@@ -16,6 +17,7 @@ interface UiState {
 }
 
 export const useUiStore = create<UiState>((set) => ({
+  accountActive: false,
   sidebarOpen: typeof window === 'undefined' || !window.matchMedia('(max-width: 639px)').matches,
   search: null,
   openSearch: (tag) =>

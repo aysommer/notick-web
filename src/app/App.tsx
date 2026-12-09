@@ -5,6 +5,7 @@ import { PwaUpdate } from '@/pwa/PwaControls';
 import { router } from '@/routes/router';
 import {
   useNotesStore,
+  useUiStore,
   flushStorage,
   loadRecentPages,
   loadStoredDocument,
@@ -33,6 +34,7 @@ export function App() {
       const scope = uid && firebaseConfig ? firebaseConfig.projectId + ':' + uid : undefined;
       if (cancelled) return;
       loadRecentPages(scope);
+      useUiStore.setState({ accountActive: Boolean(scope) });
       if (scope) selectWorkspaceStorage(scope);
       if (auth) {
         const { onAuthStateChanged } = await import('firebase/auth');

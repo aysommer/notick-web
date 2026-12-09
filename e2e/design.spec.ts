@@ -60,7 +60,7 @@ test('opens Settings over the current editor and restores it when the dialog clo
   await expect(title).toHaveValue('One');
 });
 
-test('keeps the first tag row steady and applies a color across the workspace', async ({
+test('keeps the tag row steady and saves an existing tag’s name and color across pages', async ({
   page,
 }) => {
   await seed(page);
@@ -90,15 +90,21 @@ test('keeps the first tag row steady and applies a color across the workspace', 
   await expect(dialog.getByRole('radio', { name: 'Blue' })).toBeChecked();
   await dialog.getByRole('button', { name: 'Add', exact: true }).click();
   await expect(chip.locator('..')).toHaveAttribute('data-tag-color', 'blue');
-  await page.goto('/');
-  await page.getByRole('button', { name: 'Manage tags' }).click();
-  await page.getByRole('button', { name: 'Change color for Team' }).click();
-  const recolor = page.getByRole('dialog', { name: 'Change color for Team' });
-  await recolor.getByRole('radio', { name: 'Purple' }).check();
-  await recolor.getByRole('button', { name: 'Save', exact: true }).click();
+  await page.getByRole('button', { name: 'Edit tag Team' }).click();
+  const edit = page.getByRole('dialog', { name: 'Edit tag Team' });
+  await expect(edit.getByLabel('Tag name')).toHaveValue('Team');
+  await expect(edit.getByRole('radio', { name: 'Blue' })).toBeChecked();
+  await edit.getByLabel('Tag name').fill('Studio');
+  await edit.getByRole('radio', { name: 'Purple' }).check();
+  await edit.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(edit).toHaveCount(0);
   for (const id of ['one', 'two']) {
     await page.goto('/note/' + id);
-    await expect(chip.locator('..')).toHaveAttribute('data-tag-color', 'purple');
+    const updated = page
+      .getByRole('group', { name: 'Page tags' })
+      .getByRole('button', { name: 'Studio', exact: true });
+    await expect(updated.locator('..')).toHaveAttribute('data-tag-color', 'purple');
+    await expect(chip).toHaveCount(0);
   }
 });
 
@@ -151,4 +157,61 @@ test('matches the sidebar row height and uses the same Russian date format for h
   await expect(history.getByRole('button', { name: 'Версия', exact: true })).toHaveText(
     /\d{4}, \d{2}:\d{2} · One$/,
   );
+});
+
+test('keeps Trash after a short list and visible while scrolling a long list', async ({
+  browser,
+  baseURL,
+}) => {
+  for (const count of [2, 140]) {
+    const page = await browser.newPage({ baseURL, viewport: { width: 1100, height: 720 } });
+    try {
+      await page.addInitScript((total) => {
+        const notes = Object.fromEntries(
+          Array.from({ length: total }, (_, index) => {
+            const id = 'page-' + index;
+            return [
+              id,
+              {
+                id,
+                title: 'Page ' + index,
+                order: index,
+                folderId: null,
+                blocks: [],
+                createdAt: 1,
+                updatedAt: 1,
+              },
+            ];
+          }),
+        );
+        localStorage.setItem('notick:doc:v1', JSON.stringify({ version: 1, folders: {}, notes }));
+      }, count);
+      await page.goto('/');
+      const list = page.getByRole('navigation', { name: 'Workspace' });
+      await expect(list.getByRole('link', { name: 'Page 0', exact: true })).toBeVisible();
+      const trash = page.getByRole('link', { name: 'Trash', exact: true });
+      const sidebar = page.getByRole('complementary');
+      const initial = (await trash.boundingBox())!;
+      const listBounds = (await list.boundingBox())!;
+      const sidebarBounds = (await sidebar.boundingBox())!;
+      expect(initial.y - (listBounds.y + listBounds.height)).toBeLessThan(12);
+      if (count === 2) {
+        expect(
+          sidebarBounds.y + sidebarBounds.height - (initial.y + initial.height),
+        ).toBeGreaterThan(100);
+      } else {
+        expect(sidebarBounds.y + sidebarBounds.height - (initial.y + initial.height)).toBeLessThan(
+          12,
+        );
+        await list.evaluate((element) => {
+          element.scrollTop = element.scrollHeight;
+        });
+        await expect(list.getByRole('link', { name: 'Page 139', exact: true })).toBeInViewport();
+        await expect(trash).toBeInViewport();
+        expect((await trash.boundingBox())!.y).toBe(initial.y);
+      }
+    } finally {
+      await page.close();
+    }
+  }
 });

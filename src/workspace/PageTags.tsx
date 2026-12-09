@@ -18,8 +18,35 @@ export function useWorkspaceTags(enabled = () => true) {
   );
 }
 
+function EditTagDialog(props: { tag: string; onClose: () => void }) {
+  const tagColor = useTagColor();
+  const [color, setColor] = createSignal<TagColor | ''>();
+  return (
+    <WorkspaceDialog
+      title={t('Edit tag {tag}', { tag: props.tag })}
+      submitLabel={t('Save')}
+      onClose={props.onClose}
+      onSubmit={(data) =>
+        useNotesStore.getState().changeTag(props.tag, String(data.get('tag') ?? ''), color())
+      }
+    >
+      <input
+        name="tag"
+        class="input w-full"
+        aria-label={t('Tag name')}
+        placeholder={t('Name')}
+        value={props.tag}
+        required
+        autofocus
+      />
+      <TagColorField value={color() ?? tagColor(props.tag) ?? ''} onSelect={setColor} />
+    </WorkspaceDialog>
+  );
+}
+
 export function PageTags(props: { target: WorkspaceTarget; class?: string }) {
   const [adding, setAdding] = createSignal(false);
+  const [editing, setEditing] = createSignal<string>();
   const [name, setName] = createSignal('');
   const [color, setColor] = createSignal<TagColor | ''>();
   const tagColor = useTagColor();
@@ -54,6 +81,15 @@ export function PageTags(props: { target: WorkspaceTarget; class?: string }) {
             </button>
             <button
               type="button"
+              class="notick-tag grid shrink-0 place-items-center px-2 text-base-content/70 hover:bg-(--notick-selection)"
+              aria-label={t('Edit tag {tag}', { tag })}
+              title={t('Edit tag {tag}', { tag })}
+              onClick={() => setEditing(tag)}
+            >
+              <Icon name="edit" size={13} />
+            </button>
+            <button
+              type="button"
               class="notick-tag grid shrink-0 place-items-center rounded-r-full px-2 text-base-content/70 hover:bg-(--notick-selection)"
               aria-label={t('Remove tag {tag}', { tag })}
               onClick={() => useNotesStore.getState().removeTag(props.target, tag)}
@@ -75,6 +111,9 @@ export function PageTags(props: { target: WorkspaceTarget; class?: string }) {
         <Icon name="tag" size={14} />
         {t('Add tag')}
       </button>
+      <Show when={editing()} keyed>
+        {(tag) => <EditTagDialog tag={tag} onClose={() => setEditing(undefined)} />}
+      </Show>
       <Show when={adding()}>
         <WorkspaceDialog
           title={t('Add tag')}
@@ -113,14 +152,8 @@ export function TagDirectory(props: { tags: string[] }) {
   const openSearch = useUiStore((state) => state.openSearch);
   const [managing, setManaging] = createSignal(false);
   const tagColor = useTagColor();
-  const [color, setColor] = createSignal<TagColor | ''>('');
-  const [action, setAction] = createSignal<{ kind: 'rename' | 'color' | 'delete'; tag: string }>();
-  const titles = {
-    rename: 'Rename tag {tag}',
-    color: 'Change color for {tag}',
-    delete: 'Delete tag {tag}',
-  } as const;
-  const actions = { rename: 'Rename', color: 'Save', delete: 'Delete' } as const;
+  const [editing, setEditing] = createSignal<string>();
+  const [deleting, setDeleting] = createSignal<string>();
 
   return (
     <>
@@ -156,27 +189,16 @@ export function TagDirectory(props: { tags: string[] }) {
                     <button
                       type="button"
                       class="btn btn-ghost btn-sm btn-square rounded-full"
-                      aria-label={t('Rename tag {tag}', { tag })}
-                      onClick={() => setAction({ kind: 'rename', tag })}
+                      aria-label={t('Edit tag {tag}', { tag })}
+                      onClick={() => setEditing(tag)}
                     >
                       <Icon name="edit" size={14} />
                     </button>
                     <button
                       type="button"
                       class="btn btn-ghost btn-sm btn-square rounded-full"
-                      aria-label={t(titles.color, { tag })}
-                      onClick={() => {
-                        setColor(tagColor(tag) ?? '');
-                        setAction({ kind: 'color', tag });
-                      }}
-                    >
-                      <Icon name="palette" size={14} />
-                    </button>
-                    <button
-                      type="button"
-                      class="btn btn-ghost btn-sm btn-square rounded-full"
                       aria-label={t('Delete tag {tag}', { tag })}
-                      onClick={() => setAction({ kind: 'delete', tag })}
+                      onClick={() => setDeleting(tag)}
                     >
                       <Icon name="trash" size={14} />
                     </button>
@@ -187,37 +209,19 @@ export function TagDirectory(props: { tags: string[] }) {
           </ul>
         </section>
       </Show>
-      <Show when={action()} keyed>
-        {({ kind, tag }) => (
+      <Show when={editing()} keyed>
+        {(tag) => <EditTagDialog tag={tag} onClose={() => setEditing(undefined)} />}
+      </Show>
+      <Show when={deleting()} keyed>
+        {(tag) => (
           <WorkspaceDialog
-            title={t(titles[kind], { tag })}
-            submitLabel={t(actions[kind])}
-            destructive={kind === 'delete'}
-            onClose={() => setAction(undefined)}
-            onSubmit={(data) => {
-              const store = useNotesStore.getState();
-              if (kind === 'color') {
-                store.setTagColor(tag, color());
-                return true;
-              }
-              return store.changeTag(
-                tag,
-                kind === 'rename' ? String(data.get('tag') ?? '') : undefined,
-              );
-            }}
+            title={t('Delete tag {tag}', { tag })}
+            submitLabel={t('Delete')}
+            destructive
+            onClose={() => setDeleting(undefined)}
+            onSubmit={() => useNotesStore.getState().changeTag(tag)}
           >
-            <Show when={kind === 'delete'}>
-              <p>{t('The tag will be removed from all pages.')}</p>
-            </Show>
-            <Show when={kind === 'color'}>
-              <TagColorField value={color()} onSelect={setColor} />
-            </Show>
-            <Show when={kind === 'rename'}>
-              <label class="flex flex-col gap-2 text-sm">
-                {t('Tag name')}
-                <input name="tag" class="input w-full" value={tag} required autofocus />
-              </label>
-            </Show>
+            <p>{t('The tag will be removed from all pages.')}</p>
           </WorkspaceDialog>
         )}
       </Show>
