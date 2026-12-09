@@ -18,6 +18,9 @@ import {
   Link,
   Outlet,
   useParams,
+  useLocation,
+  useSearch,
+  useNavigate,
   type ErrorComponentProps,
 } from '@tanstack/solid-router';
 
@@ -29,6 +32,24 @@ import { downloadBackup } from '@/services';
 import { clearRecovery, flushStorage, useNotesStore, useUiStore } from '@/store';
 
 function AppShell() {
+  const location = useLocation();
+  const search = useSearch({ from: '__root__' });
+  const navigate = useNavigate();
+  const legacySettings = () => /^\/settings\/?$/.test(location().pathname);
+  const settings = () =>
+    search().settings ??
+    (legacySettings() ? (location().hash === 'account' ? 'account' : 'app') : undefined);
+  const closeSettings = () => {
+    const current = location();
+    void navigate({
+      to: legacySettings() ? '/' : current.pathname,
+      hash: legacySettings() ? '' : current.hash,
+      search: {},
+      replace: true,
+      resetScroll: false,
+      hashScrollIntoView: false,
+    });
+  };
   const hydrated = useNotesStore((s) => s.hydrated);
   const loadError = useNotesStore((s) => s.loadError);
   const saveError = useNotesStore((s) => s.saveError);
@@ -66,6 +87,13 @@ function AppShell() {
   return (
     <div class="flex h-dvh w-full flex-col overflow-hidden bg-[var(--notick-shell)] text-base-content">
       <AppHeader />
+      <Show when={hydrated() && settings()} keyed>
+        {(section) => (
+          <Suspense>
+            <Settings section={section} onClose={closeSettings} />
+          </Suspense>
+        )}
+      </Show>
       <Show when={hydrated()}>
         <WorkspaceItemContext />
         <ContextMenuHost />
@@ -167,7 +195,13 @@ const NoteView = lazy(() => import('@/editor'));
 const Settings = lazy(() => import('@/views/settings'));
 const Trash = lazy(() => import('@/views/trash'));
 
-const rootRoute = createRootRoute({ component: AppShell });
+const rootRoute = createRootRoute({
+  component: AppShell,
+  validateSearch: (search: Record<string, unknown>): { settings?: 'app' | 'account' } => {
+    const settings = search.settings;
+    return settings === 'app' || settings === 'account' ? { settings } : {};
+  },
+});
 
 const indexRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -190,7 +224,7 @@ const folderRoute = createRoute({
 const settingsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/settings',
-  component: () => withSuspense(Settings),
+  component: Home,
 });
 
 const trashRoute = createRoute({

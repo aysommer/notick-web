@@ -1,3 +1,4 @@
+import { Dropdown } from '@/controls/select';
 import { createMemo, createSignal, For, onCleanup, onMount, Show, Suspense } from 'solid-js';
 import { useNavigate, useParams } from '@tanstack/solid-router';
 import { isMenuShortcut } from '@/controls/context-menu';
@@ -148,7 +149,23 @@ export function WorkspaceActions(props: {
   const parent = () => ('blocks' in props.item ? props.item.folderId : props.item.parentId);
   const link = () =>
     new URL('/' + kind() + '/' + encodeURIComponent(props.item.id), window.location.origin).href;
-  let menu!: HTMLDetailsElement;
+  let menu: HTMLDetailsElement | undefined;
+  const [destination, setDestination] = createSignal('');
+  const [icon, setIcon] = createSignal('');
+
+  function dismiss(event: Event) {
+    if (menu?.open && event.target instanceof Node && !menu.contains(event.target))
+      menu.open = false;
+  }
+
+  onMount(() => {
+    document.addEventListener('pointerdown', dismiss, true);
+    document.addEventListener('focusin', dismiss);
+  });
+  onCleanup(() => {
+    document.removeEventListener('pointerdown', dismiss, true);
+    document.removeEventListener('focusin', dismiss);
+  });
   let copyTimer: ReturnType<typeof setTimeout> | undefined;
   onCleanup(() => clearTimeout(copyTimer));
 
@@ -188,6 +205,8 @@ export function WorkspaceActions(props: {
     setMoveError(false);
     setOperationError(false);
     setCopied(false);
+    if (operation === 'move') setDestination(parent() ?? '');
+    if (operation === 'icon' && 'blocks' in props.item) setIcon(props.item.icon ?? '');
     if (operation === 'favorite') {
       useNotesStore.getState().toggleFavorite({ kind: kind(), id: props.item.id });
       props.onDone?.();
@@ -276,6 +295,12 @@ export function WorkspaceActions(props: {
       <Show when={!props.initialAction}>
         <details
           class="dropdown dropdown-end"
+          onKeyDown={(event) => {
+            if (event.key !== 'Escape' || !event.currentTarget.open) return;
+            event.stopPropagation();
+            event.currentTarget.open = false;
+            event.currentTarget.querySelector('summary')?.focus();
+          }}
           ref={(element) => {
             menu = element;
           }}
@@ -383,21 +408,20 @@ export function WorkspaceActions(props: {
               <NameField label={t('Page title')} value={label()} />
             </Show>
             <Show when={operation === 'move'}>
-              <label class="flex flex-col gap-2 text-sm">
-                {t('Destination')}
-                <select name="folder" class="select w-full" autofocus>
-                  <option value="" selected={parent() === null}>
-                    {t('Workspace root')}
-                  </option>
-                  <For each={destinations()}>
-                    {(folder) => (
-                      <option value={folder.id} selected={folder.id === parent()}>
-                        {folder.path}
-                      </option>
-                    )}
-                  </For>
-                </select>
-              </label>
+              <div class="space-y-2 text-sm">
+                <p>{t('Destination')}</p>
+                <Dropdown
+                  name="folder"
+                  label={t('Destination')}
+                  value={destination()}
+                  options={[
+                    { value: '', label: t('Workspace root') },
+                    ...destinations().map(({ id, path }) => ({ value: id, label: path })),
+                  ]}
+                  autofocus
+                  onSelect={setDestination}
+                />
+              </div>
               <Show when={moveError()}>
                 <p role="alert">
                   {t(
@@ -409,23 +433,22 @@ export function WorkspaceActions(props: {
             </Show>
             <Show when={operation === 'icon' && 'blocks' in props.item && props.item}>
               {(note) => (
-                <label class="flex flex-col gap-2 text-sm">
-                  {t('Icon')}
-                  <select name="icon" class="select w-full" autofocus>
-                    <option value="" selected={!note().icon}>
-                      {t('Default')}
-                    </option>
-                    <For
-                      each={[...new Set([...(note().icon ? [note().icon!] : []), ...noteIcons])]}
-                    >
-                      {(icon) => (
-                        <option value={icon} selected={note().icon === icon}>
-                          {icon}
-                        </option>
-                      )}
-                    </For>
-                  </select>
-                </label>
+                <div class="space-y-2 text-sm">
+                  <p>{t('Icon')}</p>
+                  <Dropdown
+                    name="icon"
+                    label={t('Icon')}
+                    value={icon()}
+                    options={[
+                      { value: '', label: t('Default') },
+                      ...[...new Set([...(note().icon ? [note().icon!] : []), ...noteIcons])].map(
+                        (value) => ({ value, label: value }),
+                      ),
+                    ]}
+                    autofocus
+                    onSelect={setIcon}
+                  />
+                </div>
               )}
             </Show>
             <Show when={operation === 'link'}>

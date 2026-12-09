@@ -3,6 +3,7 @@ import { russian } from './ru';
 
 export type Language = 'en' | 'ru';
 export type Theme = 'light' | 'dark';
+export type FontSize = 'default' | 'larger' | 'largest';
 
 function preference(key: string) {
   try {
@@ -25,7 +26,24 @@ const [language, updateLanguage] = createSignal<Language>(
 );
 const [theme, updateTheme] = createSignal<Theme>(preference('theme') === 'dark' ? 'dark' : 'light');
 
-export { language, theme };
+const preferredSize = preference('font-size');
+const [fontSize, updateFontSize] = createSignal<FontSize>(
+  preferredSize === 'larger' || preferredSize === 'largest' ? preferredSize : 'default',
+);
+
+export { language, theme, fontSize };
+
+export function setFontSize(value: FontSize) {
+  updateFontSize(value);
+  document.documentElement.dataset.fontSize = value;
+  savePreference('font-size', value);
+}
+
+export function formatDateTime(date: Date | number) {
+  return new Intl.DateTimeFormat(language(), { dateStyle: 'medium', timeStyle: 'short' })
+    .format(date)
+    .replace(/\s*г\.(?=\s|,|$)/u, '');
+}
 
 export function setLanguage(value: Language) {
   updateLanguage(value);
@@ -41,6 +59,7 @@ export function setTheme(value: Theme) {
 
 if (typeof document !== 'undefined') {
   document.documentElement.lang = language();
+  document.documentElement.dataset.fontSize = fontSize();
   document.documentElement.dataset.theme = theme() === 'dark' ? 'notick-dark' : 'notick';
 }
 

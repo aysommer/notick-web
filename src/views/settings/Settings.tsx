@@ -1,51 +1,88 @@
-import { lazy, Show, Suspense } from 'solid-js';
-import { language, setLanguage, setTheme, t, theme, type Language, type Theme } from '@/i18n';
-import { WorkspaceBackup } from '@/workspace';
+import { lazy, Show, Suspense, type JSX } from 'solid-js';
+import { Dropdown } from '@/controls/select';
+import {
+  fontSize,
+  language,
+  setFontSize,
+  setLanguage,
+  setTheme,
+  t,
+  theme,
+  type FontSize,
+  type Language,
+  type Theme,
+} from '@/i18n';
+import { Modal, WorkspaceBackup } from '@/workspace';
 import { InstallSettings } from '@/pwa/PwaControls';
 import { firebaseConfig } from '@/account/firebaseConfig';
 
 const AccountSettings = lazy(() => import('./AccountSettings'));
 
-export default function Settings() {
+function Setting(props: { label: string; children: JSX.Element }) {
   return (
-    <div class="min-h-0 flex-1 overflow-y-auto">
-      <div class="mx-auto max-w-2xl space-y-6 px-4 py-6 sm:px-8 sm:py-10">
-        <h1 class="text-2xl font-semibold sm:text-3xl">{t('Settings')}</h1>
-        <div class="divide-y divide-base-300 rounded-box border border-base-300">
-          <label class="flex flex-col gap-2 p-4 sm:flex-row sm:items-center sm:justify-between">
-            <span class="font-medium">{t('Language')}</span>
-            <select
-              class="select w-full sm:w-44"
+    <div class="grid min-w-0 grid-cols-1 items-center gap-2 p-4 sm:grid-cols-[1fr_12rem]">
+      <span class="font-medium">{props.label}</span>
+      {props.children}
+    </div>
+  );
+}
+
+export default function Settings(props: { section: 'app' | 'account'; onClose: () => void }) {
+  return (
+    <Modal
+      title={t('Settings')}
+      closeButton
+      class="w-[calc(100%-1rem)] max-w-2xl"
+      onClose={props.onClose}
+    >
+      {() => (
+        <div class="min-w-0 divide-y divide-base-300 rounded-box border border-base-300">
+          <Setting label={t('Language')}>
+            <Dropdown
+              label={t('Language')}
               value={language()}
-              onChange={(event) => setLanguage(event.currentTarget.value as Language)}
-            >
-              <option value="en">English</option>
-              <option value="ru">Русский</option>
-            </select>
-          </label>
-          <label class="flex flex-col gap-2 p-4 sm:flex-row sm:items-center sm:justify-between">
-            <span class="font-medium">{t('Theme')}</span>
-            <select
-              class="select w-full sm:w-44"
+              options={[
+                { value: 'en', label: 'English' },
+                { value: 'ru', label: 'Русский' },
+              ]}
+              onSelect={(value) => setLanguage(value as Language)}
+            />
+          </Setting>
+          <Setting label={t('Theme')}>
+            <Dropdown
+              label={t('Theme')}
               value={theme()}
-              onChange={(event) => setTheme(event.currentTarget.value as Theme)}
-            >
-              <option value="light">{t('Light')}</option>
-              <option value="dark">{t('Dark')}</option>
-            </select>
-          </label>
+              options={[
+                { value: 'light', label: t('Light') },
+                { value: 'dark', label: t('Dark') },
+              ]}
+              onSelect={(value) => setTheme(value as Theme)}
+            />
+          </Setting>
+          <Setting label={t('Font size')}>
+            <Dropdown
+              label={t('Font size')}
+              value={fontSize()}
+              options={[
+                { value: 'default', label: t('Default') },
+                { value: 'larger', label: t('Larger') },
+                { value: 'largest', label: t('Largest') },
+              ]}
+              onSelect={(value) => setFontSize(value as FontSize)}
+            />
+          </Setting>
           <section class="flex flex-col items-start gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
             <h2 class="font-medium">{t('Data')}</h2>
             <WorkspaceBackup />
           </section>
           <Show when={firebaseConfig}>
             <Suspense>
-              <AccountSettings />
+              <AccountSettings scrollIntoView={props.section === 'account'} />
             </Suspense>
           </Show>
           <InstallSettings />
         </div>
-      </div>
-    </div>
+      )}
+    </Modal>
   );
 }

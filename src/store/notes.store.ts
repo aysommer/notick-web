@@ -5,6 +5,8 @@ import type {
   Note,
   NotickDocument,
   PageTemplate,
+  TagColor,
+  TagColors,
   TrashEntry,
   WorkspaceTarget,
 } from '@/types';
@@ -36,6 +38,7 @@ interface NotesState {
   folders: Record<string, Folder>;
   trash: TrashEntry[];
   templates: Record<string, PageTemplate>;
+  tagColors: TagColors;
   hydrated: boolean;
   loadError: boolean;
   saveError: string | null;
@@ -46,7 +49,8 @@ interface NotesState {
   restoreItem: (target: WorkspaceTarget) => void;
   purgeTrash: (target?: WorkspaceTarget) => void;
   toggleFavorite: (target: WorkspaceTarget) => void;
-  addTag: (target: WorkspaceTarget, name: string) => boolean;
+  addTag: (target: WorkspaceTarget, name: string, color?: TagColor | '') => boolean;
+  setTagColor: (name: string, color: TagColor | '') => void;
   removeTag: (target: WorkspaceTarget, tag: string) => void;
   changeTag: (tag: string, name?: string) => boolean;
   createNote: (folderId: string | null) => Note | undefined;
@@ -100,6 +104,8 @@ export function workspaceIsCurrent(doc: NotickDocument) {
     doc.folders === state.folders &&
     (doc.templates === state.templates ||
       (!doc.templates && !Object.keys(state.templates).length)) &&
+    (doc.tagColors === state.tagColors ||
+      (!doc.tagColors && !Object.keys(state.tagColors).length)) &&
     (doc.trash === state.trash || (!doc.trash && state.trash.length === 0))
   );
 }
@@ -146,6 +152,7 @@ export async function replaceWorkspace(doc: NotickDocument): Promise<SaveResult>
       folders: doc.folders,
       trash: doc.trash ?? [],
       templates: doc.templates ?? {},
+      tagColors: doc.tagColors ?? {},
       saveError: null,
     });
   }
@@ -180,12 +187,19 @@ export async function restorePageVersion(id: string, version: PageVersion) {
   return !useNotesStore.getState().saveError;
 }
 
-function workspaceSnapshot({ notes, folders, trash, templates }: NotesState): NotickDocument {
+function workspaceSnapshot({
+  notes,
+  folders,
+  trash,
+  templates,
+  tagColors,
+}: NotesState): NotickDocument {
   return {
     version: DOCUMENT_VERSION,
     notes,
     folders,
     ...(trash.length ? { trash } : {}),
+    ...(Object.keys(tagColors).length ? { tagColors } : {}),
     ...(Object.keys(templates).length ? { templates } : {}),
   };
 }
@@ -226,6 +240,7 @@ export const useNotesStore = create<NotesState>((set, get) => ({
   folders: {},
   trash: [],
   templates: {},
+  tagColors: {},
   hydrated: false,
   loadError: false,
   saveError: null,
@@ -237,6 +252,7 @@ export const useNotesStore = create<NotesState>((set, get) => ({
       folders: doc.folders,
       trash: doc.trash ?? [],
       templates: doc.templates ?? {},
+      tagColors: doc.tagColors ?? {},
       hydrated: true,
     });
   },
@@ -247,11 +263,22 @@ export const useNotesStore = create<NotesState>((set, get) => ({
     if (page) updatePageMetadata(target, { favorite: page.favorite ? undefined : true });
   },
 
-  addTag: (target, name) => {
+  setTagColor: (name, color) => {
+    const key = tagKey(name);
+    const { tagColors } = get();
+    if (!key || (Object.hasOwn(tagColors, key) ? tagColors[key] : '') === color) return;
+    const updated = color ? { ...tagColors, [key]: color } : { ...tagColors };
+    if (!color) delete updated[key];
+    set({ tagColors: updated });
+    persist(get);
+  },
+
+  addTag: (target, name, color) => {
     const key = tagKey(name);
     const { notes, folders } = get();
     const page = getWorkspacePage(notes, folders, target);
     if (!key || !page) return false;
+    if (color !== undefined) get().setTagColor(name, color);
     if (page.tags?.some((tag) => tagKey(tag) === key)) return true;
     const existing = [...Object.values(notes), ...Object.values(folders)]
       .flatMap(({ tags }) => tags ?? [])
@@ -313,13 +340,21 @@ export const useNotesStore = create<NotesState>((set, get) => ({
         ? entry
         : { ...entry, notes: entryNotes, folders: entryFolders };
     });
+    let tagColors = state.tagColors;
+    if (key !== replacementKey && Object.hasOwn(tagColors, key)) {
+      tagColors = { ...tagColors };
+      if (replacementKey && !Object.hasOwn(tagColors, replacementKey))
+        tagColors = { ...tagColors, [replacementKey]: tagColors[key] };
+      delete tagColors[key];
+    }
     if (
       notes !== state.notes ||
       folders !== state.folders ||
       templates !== state.templates ||
+      tagColors !== state.tagColors ||
       trash.some((entry, index) => entry !== state.trash[index])
     ) {
-      set({ notes, folders, trash, templates });
+      set({ notes, folders, trash, templates, tagColors });
       persist(get);
     }
     return true;

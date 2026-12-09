@@ -1,5 +1,6 @@
-import { createMemo, createResource, createSignal, createUniqueId, For, Show } from 'solid-js';
-import { language, t } from '@/i18n';
+import { Dropdown } from '@/controls/select';
+import { createResource, createSignal, Show } from 'solid-js';
+import { formatDateTime, t } from '@/i18n';
 import { listPageVersions, readPageVersion, restorePageVersion } from '@/store';
 import { WorkspaceDialog } from './WorkspaceDialog';
 
@@ -18,7 +19,6 @@ export function PageHistory(props: { pageId: string; close: () => void }) {
   const [restoreFailed, setRestoreFailed] = createSignal(false);
   const versions = () => result() ?? [];
   const selected = () => versions().find(({ id }) => id === selection()) ?? versions()[0];
-  const fieldId = createUniqueId();
   const [content] = createResource(
     () => selected()?.id,
     async (versionId) => {
@@ -30,9 +30,6 @@ export function PageHistory(props: { pageId: string; close: () => void }) {
     },
   );
   const readyVersion = () => (content()?.id === selected()?.id ? content() : undefined);
-  const format = createMemo(
-    () => new Intl.DateTimeFormat(language(), { dateStyle: 'medium', timeStyle: 'medium' }),
-  );
 
   return (
     <WorkspaceDialog
@@ -71,23 +68,19 @@ export function PageHistory(props: { pageId: string; close: () => void }) {
         {(version) => (
           <>
             <div class="flex flex-col gap-2 text-sm">
-              <label for={fieldId}>{t('Version')}</label>
-              <select
-                id={fieldId}
-                class="select w-full"
-                onChange={(event) => {
-                  setSelection(event.currentTarget.value);
+              <p>{t('Version')}</p>
+              <Dropdown
+                label={t('Version')}
+                value={version().id}
+                options={versions().map((item) => ({
+                  value: item.id,
+                  label: formatDateTime(item.savedAt) + ' · ' + (item.title || t('Untitled')),
+                }))}
+                onSelect={(id) => {
+                  setSelection(id);
                   setRestoreFailed(false);
                 }}
-              >
-                <For each={versions()}>
-                  {(item) => (
-                    <option value={item.id} selected={item.id === version().id}>
-                      {format().format(item.savedAt)} · {item.title || t('Untitled')}
-                    </option>
-                  )}
-                </For>
-              </select>
+              />
             </div>
             <div class="min-h-16 max-h-44 overflow-y-auto rounded-lg bg-base-200 p-3 text-sm">
               <p class="break-words font-medium">{version().title || t('Untitled')}</p>

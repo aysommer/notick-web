@@ -1,5 +1,6 @@
 import { Buffer } from 'node:buffer';
 import { readFile } from 'node:fs/promises';
+import { chooseOption, openDropdown } from './dropdown';
 import { expect, test, type Page } from '@playwright/test';
 import type { NotickDocument } from '../src/types';
 
@@ -122,13 +123,13 @@ test('uses monochrome themes and reveals editor controls on the hovered block', 
     );
   const light = await primary();
   expect(light).toMatch(/^oklch\([\d.]+% 0 0\)$/);
-  await page.getByLabel('Theme').selectOption('dark');
+  await chooseOption(page, 'Theme', 'dark');
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'notick-dark');
   const dark = await primary();
   expect(dark).toMatch(/^oklch\([\d.]+% 0 0\)$/);
   expect(dark).not.toBe(light);
   await page.reload();
-  await expect(page.getByLabel('Theme')).toHaveValue('dark');
+  await expect(page.getByRole('button', { name: 'Theme', exact: true })).toHaveText('Dark');
 
   await page.goto('/note/first');
   const block = page.locator('[data-block-id]');
@@ -190,18 +191,19 @@ test('reimports an editable Markdown workspace outline and appends a plain Markd
   await page.getByRole('button', { name: 'Add tag' }).click();
   const tagDialog = page.getByRole('dialog', { name: 'Add tag' });
   await tagDialog.getByLabel('Tag name').fill('Markdown tag');
+  await tagDialog.getByRole('radio', { name: 'Green' }).check();
   await tagDialog.getByRole('button', { name: 'Add', exact: true }).click();
   await page.goto('/settings');
   const downloaded = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Export Markdown' }).click();
+  await chooseOption(page, 'Export', 'markdown');
   const file = await downloaded;
   expect(file.suggestedFilename()).toMatch(/\.md$/);
   const text = await readFile(await file.path(), 'utf8');
   expect(text).toContain('- Alpha / Nested / Nested note');
 
-  const dialog = page.getByRole('dialog');
+  const dialog = page.getByRole('dialog', { name: 'Import Markdown' });
   async function upload(name: string, text: string) {
-    await page.getByRole('button', { name: 'Import Markdown' }).click();
+    await chooseOption(page, 'Import', 'markdown');
     await dialog.getByLabel('Import Markdown').setInputFiles({
       name,
       mimeType: 'text/markdown',
@@ -222,12 +224,18 @@ test('reimports an editable Markdown workspace outline and appends a plain Markd
   await expect(page.getByRole('textbox', { name: 'Text', exact: true })).toHaveValue(
     'Edited in Markdown',
   );
-  await expect(page.getByRole('button', { name: 'Markdown tag', exact: true })).toBeVisible();
+  const chip = page.getByRole('button', { name: 'Markdown tag', exact: true });
+  await expect(chip).toBeVisible();
+  await expect(chip.locator('..')).toHaveAttribute('data-tag-color', 'green');
 
   await page.goto('/settings');
   await upload('new.md', '# Fresh note\n\n- [x] Finished');
   await dialog.getByRole('button', { name: 'Import page' }).click();
   await expect(dialog).toHaveCount(0);
+  await page
+    .getByRole('dialog', { name: 'Settings' })
+    .getByRole('button', { name: 'Close', exact: true })
+    .click();
   await page
     .getByRole('navigation', { name: 'Workspace' })
     .getByRole('link', { name: 'Fresh note' })
@@ -267,8 +275,8 @@ test.describe('compact layout', () => {
     await expect(page.getByRole('main').getByRole('link', { name: 'First note' })).toBeVisible();
 
     await page.goto('/settings');
-    await page.getByLabel('Language').selectOption('ru');
-    await expect(page.getByRole('button', { name: 'Выгрузить Markdown' })).toBeInViewport();
+    await chooseOption(page, 'Language', 'ru');
+    await expect(page.getByRole('button', { name: 'Выгрузить' })).toBeInViewport();
     await page.goto('/note/first');
     const main = page.getByRole('main');
     await main.getByLabel('Действия со страницей').tap();
@@ -472,16 +480,16 @@ test('opens actions from search and settings while keeping the dark palette neut
 }) => {
   await seed(page);
   await page.goto('/settings');
-  await page.getByLabel('Theme').selectOption('dark');
+  await chooseOption(page, 'Theme', 'dark');
   const baseColor = await page
     .locator('html')
     .evaluate((element) => getComputedStyle(element).getPropertyValue('--color-base-100').trim());
   expect(baseColor).toBe('oklch(21% 0 0)');
 
-  await page.getByRole('button', { name: 'Export JSON' }).click({ button: 'right' });
-  await expect(
-    page.getByRole('menu').getByRole('menuitem', { name: 'Export Markdown' }),
-  ).toBeVisible();
+  const formats = await openDropdown(page, 'Export');
+  await expect(formats.getByRole('option', { name: 'Markdown' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog', { name: 'Settings' })).toBeVisible();
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Search', exact: true }).click();
   const search = page.getByRole('dialog', { name: 'Search' });

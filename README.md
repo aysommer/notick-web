@@ -99,9 +99,10 @@ block text, and folder names. Results highlight matching words.
 
 Use **Add to favorites** in a page's actions to pin it on Home and in the
 sidebar. Home also lists recently opened pages for the current browser and
-account. Add tags under a page's title, manage tag names on Home, or select
-tags in Search to show pages that have all selected tags. Favorites and tags
-are included in workspace backups and cloud sync.
+account. Add tags under a page's title, manage names and colors on Home, or
+select tags in Search to show pages that have all selected tags. Tag colors are
+shared across pages. Favorites, tags, and their colors are included in backups
+and cloud sync.
 
 ### Page actions and navigation
 
@@ -116,8 +117,9 @@ workspace.
 
 ## Settings and backups
 
-Use **Settings** to choose English or Russian, a light or dark theme, and one
-of four accent colors. Preferences are saved in the current browser.
+Open **Settings** over the current page to choose English or Russian, a light
+or dark theme, and one of three font sizes. Preferences are saved in the
+current browser. Choose **Export** or **Import** and then choose a format.
 
 Export the workspace as JSON or Markdown. Both formats preserve folders,
 notes, templates, and Trash. The Markdown export includes a readable outline followed by

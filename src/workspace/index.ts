@@ -6,3 +6,7 @@ export { openWorkspaceContext, WorkspaceItemContext } from './WorkspaceItemConte
 export { PageList, useFavoritePages, useRecentPages } from './PageLists';
 export { PageTags, TagDirectory, useWorkspaceTags } from './PageTags';
 export { TemplatesButton } from './TemplatesButton';
+
+export { Modal } from './Modal';
+
+export { useTagColor } from './TagColorField';

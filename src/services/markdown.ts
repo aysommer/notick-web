@@ -76,6 +76,7 @@ function markdownWorkspace(doc: NotickDocument) {
         folders: doc.folders,
         trash: doc.trash,
         templates: doc.templates,
+        tagColors: doc.tagColors,
         noteIds: notes.map(({ id }) => id),
       }),
       '# Notick workspace',

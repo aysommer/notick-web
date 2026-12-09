@@ -1,4 +1,4 @@
-import { isMenuShortcut, openContextMenu } from '@/controls/context-menu';
+import { Dropdown } from '@/controls/select';
 import { createSignal, onCleanup, Show } from 'solid-js';
 import { Icon } from '@/controls/icon';
 import { countLabel, t } from '@/i18n';
@@ -109,52 +109,28 @@ export function WorkspaceBackup() {
     setFormat(mode);
   }
 
-  function openDataMenu(event: MouseEvent | KeyboardEvent) {
-    openContextMenu(event, t('Data'), [
-      { label: t('Export JSON'), icon: 'download', run: () => exportWorkspace() },
-      { label: t('Export Markdown'), icon: 'download', run: () => exportWorkspace('markdown') },
-      { label: t('Import JSON'), icon: 'file-text', run: () => openImport('json') },
-      { label: t('Import Markdown'), icon: 'file-text', run: () => openImport('markdown') },
-    ]);
-  }
+  const formats = [
+    { value: 'json', label: 'JSON' },
+    { value: 'markdown', label: 'Markdown' },
+  ];
 
   return (
     <>
-      <div
-        class="grid w-full min-w-0 grid-cols-2 gap-2 sm:w-auto"
-        onContextMenu={openDataMenu}
-        onKeyDown={(event) => {
-          if (isMenuShortcut(event)) openDataMenu(event);
-        }}
-      >
-        <button
-          type="button"
-          class="btn btn-outline min-w-0 px-2 text-center leading-tight whitespace-normal"
-          onClick={() => exportWorkspace()}
-        >
-          {t('Export JSON')}
-        </button>
-        <button
-          type="button"
-          class="btn btn-outline min-w-0 px-2 text-center leading-tight whitespace-normal"
-          onClick={() => exportWorkspace('markdown')}
-        >
-          {t('Export Markdown')}
-        </button>
-        <button
-          type="button"
-          class="btn btn-ghost min-w-0 px-2 text-center leading-tight whitespace-normal"
-          onClick={() => openImport('json')}
-        >
-          {t('Import JSON')}
-        </button>
-        <button
-          type="button"
-          class="btn btn-ghost min-w-0 px-2 text-center leading-tight whitespace-normal"
-          onClick={() => openImport('markdown')}
-        >
-          {t('Import Markdown')}
-        </button>
+      <div class="grid w-full min-w-0 grid-cols-1 gap-2 min-[420px]:grid-cols-2 sm:w-auto">
+        <Dropdown
+          label={t('Export')}
+          class="select w-full min-w-0 text-left sm:w-36"
+          options={formats}
+          fitMenu
+          onSelect={(mode) => void exportWorkspace(mode === 'markdown' ? 'markdown' : 'json')}
+        />
+        <Dropdown
+          label={t('Import')}
+          class="select w-full min-w-0 text-left sm:w-36"
+          options={formats}
+          fitMenu
+          onSelect={(mode) => openImport(mode === 'markdown' ? 'markdown' : 'json')}
+        />
       </div>
       <Show when={!format() && error()}>
         <p role="alert" class="text-sm text-error">

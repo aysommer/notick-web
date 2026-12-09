@@ -787,13 +787,13 @@ export function BlockEditor(props: { noteId: string; initialBlocks?: Block[] }) 
                 <div
                   role="group"
                   aria-label={t('Insert block')}
-                  class="absolute left-0 z-10 mt-1 max-h-56 w-52 max-w-[calc(100%-2rem)] overflow-y-auto rounded-box bg-[var(--notick-panel)] p-1 shadow-lg"
+                  class="notick-command-menu absolute z-10 mt-1 max-h-56 overflow-y-auto rounded-box bg-[var(--notick-panel)] p-1 shadow-lg"
                 >
                   <For each={commands()}>
                     {(command, index) => (
                       <button
                         type="button"
-                        class="btn btn-ghost btn-sm w-full justify-start gap-2 text-start"
+                        class="btn btn-ghost btn-sm w-full justify-start gap-2 text-start whitespace-nowrap"
                         classList={{ 'btn-active': index() === option() }}
                         ref={(element) =>
                           createEffect(() => {
@@ -809,7 +809,7 @@ export function BlockEditor(props: { noteId: string; initialBlocks?: Block[] }) 
                         }}
                       >
                         <Icon name={command.icon} size={16} class="shrink-0 opacity-75" />
-                        {t(command.label)}
+                        <span class="min-w-0 truncate">{t(command.label)}</span>
                       </button>
                     )}
                   </For>

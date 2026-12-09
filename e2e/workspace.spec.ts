@@ -1,4 +1,5 @@
 import { Buffer } from 'node:buffer';
+import { chooseOption } from './dropdown';
 import { expect, test, type Download, type Page } from '@playwright/test';
 import type { NotickDocument } from '../src/types';
 
@@ -128,38 +129,47 @@ test('round-trips JSON and keeps the workspace when a backup is invalid', async 
   await page.getByRole('main').getByRole('button', { name: 'Add to favorites' }).click();
   await page.getByRole('button', { name: 'Add tag' }).click();
   await dialog.getByLabel('Tag name').fill('Budget');
+  await dialog.getByRole('radio', { name: 'Blue' }).check();
   await dialog.getByRole('button', { name: 'Add', exact: true }).click();
 
-  await page.getByRole('link', { name: 'Settings' }).click();
-  await expect(page).toHaveURL(/\/settings$/);
-  const original = await downloadAfter(page, 'Export JSON');
+  await page.getByRole('button', { name: 'Settings' }).click();
+  await expect(page.getByRole('dialog', { name: 'Settings' })).toBeVisible();
+  await expect(page).toHaveURL(url + '?settings=app');
+  const exportJSON = async () => {
+    const downloaded = page.waitForEvent('download');
+    await chooseOption(page, 'Export', 'json');
+    return readDownload(await downloaded);
+  };
+  const original = await exportJSON();
   const marked = Object.values(original.notes).find(({ title }) => title === 'Plan 📚');
   expect(marked).toMatchObject({ favorite: true, tags: ['Budget'] });
-  await page.getByRole('button', { name: 'Import JSON' }).click();
-  const replacement = dialog.getByRole('button', { name: 'Replace workspace' });
-  await dialog.getByLabel('Import JSON').setInputFiles({
+  expect(original.tagColors).toEqual({ budget: 'blue' });
+  await chooseOption(page, 'Import', 'json');
+  const importer = page.getByRole('dialog', { name: 'Workspace backup' });
+  const replacement = importer.getByRole('button', { name: 'Replace workspace' });
+  await importer.getByLabel('Import JSON').setInputFiles({
     name: 'invalid.json',
     mimeType: 'application/json',
     buffer: Buffer.from('{'),
   });
-  await expect(dialog.getByRole('alert')).toContainText('valid JSON');
+  await expect(importer.getByRole('alert')).toContainText('valid JSON');
   await expect(replacement).toBeDisabled();
   expect(await downloadAfter(page, 'Export current workspace')).toEqual(original);
-  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await importer.getByRole('button', { name: 'Cancel' }).click();
 
   await page.goto(url);
   await noteTitle(page).fill('Temporary title');
-  await page.getByRole('link', { name: 'Settings' }).click();
-  await page.getByRole('button', { name: 'Import JSON' }).click();
-  await dialog.getByLabel('Import JSON').setInputFiles({
+  await page.getByRole('button', { name: 'Settings' }).click();
+  await chooseOption(page, 'Import', 'json');
+  await importer.getByLabel('Import JSON').setInputFiles({
     name: 'workspace.json',
     mimeType: 'application/json',
     buffer: Buffer.from(JSON.stringify(original)),
   });
   await expect(dialog.getByText('workspace.json · 2 pages')).toBeVisible();
   await replacement.click();
-  await expect(dialog).toHaveCount(0);
-  expect(await downloadAfter(page, 'Export JSON')).toEqual(original);
+  await expect(importer).toHaveCount(0);
+  expect(await exportJSON()).toEqual(original);
   await page.goto(url);
   await expect(noteTitle(page)).toHaveValue('Plan 📚');
   await expect(block.first()).toHaveValue('First block');

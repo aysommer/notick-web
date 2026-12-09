@@ -74,12 +74,21 @@ export interface TrashEntry {
 }
 
 /** The exported JSON shape (F4: export / import). */
+export const TAG_COLORS = ['red', 'orange', 'green', 'blue', 'purple', 'pink'] as const;
+export type TagColor = (typeof TAG_COLORS)[number];
+export type TagColors = Record<string, TagColor>;
+
+export function isTagColor(value: unknown): value is TagColor {
+  return typeof value === 'string' && (TAG_COLORS as readonly string[]).includes(value);
+}
+
 export interface NotickDocument {
   version: number;
   notes: Record<string, Note>;
   folders: Record<string, Folder>;
   trash?: TrashEntry[];
   templates?: Record<string, PageTemplate>;
+  tagColors?: TagColors;
 }
 
 export const DOCUMENT_VERSION = 1;

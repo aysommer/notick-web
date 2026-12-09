@@ -1,5 +1,6 @@
+import { Dropdown } from '@/controls/select';
 import { isMenuShortcut } from '@/controls/context-menu';
-import { openWorkspaceContext, useWorkspaceTags } from '@/workspace';
+import { openWorkspaceContext, useTagColor, useWorkspaceTags } from '@/workspace';
 import {
   createEffect,
   createMemo,
@@ -47,6 +48,7 @@ export function SearchDialog(props: { initialTag?: string; onClose: () => void }
   const [selectedTags, setSelectedTags] = createSignal(props.initialTag ? [props.initialTag] : []);
   const [limit, setLimit] = createSignal(PAGE_SIZE);
   const tags = useWorkspaceTags();
+  const tagColor = useTagColor();
   const remainingTags = () => {
     const keys = new Set(selectedTags().map(tagKey));
     return tags().filter((tag) => !keys.has(tagKey(tag)));
@@ -193,26 +195,23 @@ export function SearchDialog(props: { initialTag?: string; onClose: () => void }
         <Show when={tags().length || selectedTags().length}>
           <div class="flex shrink-0 flex-wrap items-center gap-2 px-2">
             <Show when={remainingTags().length}>
-              <select
-                class="select select-sm max-w-full"
-                aria-label={t('Filter by tag')}
-                onChange={(event) => {
-                  const value = event.currentTarget.value;
-                  if (!value) return;
+              <Dropdown
+                class="select select-sm max-w-full text-left"
+                label={t('Filter by tag')}
+                fitMenu
+                options={remainingTags().map((tag) => ({ value: tag, label: tag }))}
+                onSelect={(value) => {
                   setSelectedTags((current) => [...current, value]);
                   setLimit(PAGE_SIZE);
-                  event.currentTarget.value = '';
                 }}
-              >
-                <option value="">{t('Filter by tag')}</option>
-                <For each={remainingTags()}>{(tag) => <option value={tag}>{tag}</option>}</For>
-              </select>
+              />
             </Show>
             <For each={selectedTags()}>
               {(tag) => (
                 <button
                   type="button"
-                  class="btn btn-ghost btn-sm max-w-full gap-1 rounded-full bg-(--notick-panel)"
+                  class="btn btn-ghost btn-sm notick-tag-chip max-w-full gap-1 rounded-full"
+                  data-tag-color={tagColor(tag)}
                   aria-label={t('Remove tag filter {tag}', { tag })}
                   onClick={() => {
                     setSelectedTags((current) => current.filter((name) => name !== tag));

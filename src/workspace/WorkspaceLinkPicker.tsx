@@ -1,4 +1,5 @@
-import { For } from 'solid-js';
+import { createSignal } from 'solid-js';
+import { Dropdown } from '@/controls/select';
 import { t } from '@/i18n';
 import { folderTrail } from '@/services';
 import { useNotesStore } from '@/store';
@@ -12,13 +13,16 @@ export function WorkspaceLinkPicker(props: {
   const notes = useNotesStore((state) => state.notes);
   const folders = useNotesStore((state) => state.folders);
 
+  const [target, setTarget] = createSignal('');
+
   return (
     <WorkspaceDialog
       title={t('Link to a page')}
       submitLabel={t('Insert link')}
       onClose={props.onClose}
-      onSubmit={(data) => {
-        const value = String(data.get('target') ?? '');
+      submitDisabled={!target()}
+      onSubmit={() => {
+        const value = target();
         const separator = value.indexOf(':');
         const kind = value.slice(0, separator);
         const id = value.slice(separator + 1);
@@ -31,24 +35,24 @@ export function WorkspaceLinkPicker(props: {
         return false;
       }}
     >
-      <label class="flex flex-col gap-2 text-sm">
-        {t('Choose a page')}
-        <select name="target" class="select w-full" required autofocus>
-          <option value="">{t('Choose a page')}</option>
-          <For each={Object.values(folders())}>
-            {(folder) => (
-              <option value={'folder:' + folder.id}>
-                {folderTrail(folders(), folder.id)
-                  .map(({ name }) => name)
-                  .join(' / ')}
-              </option>
-            )}
-          </For>
-          <For each={Object.values(notes())}>
-            {(note) => <option value={'note:' + note.id}>{note.title || t('Untitled')}</option>}
-          </For>
-        </select>
-      </label>
+      <Dropdown
+        label={t('Choose a page')}
+        value={target()}
+        autofocus
+        onSelect={setTarget}
+        options={[
+          ...Object.values(folders()).map(({ id }) => ({
+            value: 'folder:' + id,
+            label: folderTrail(folders(), id)
+              .map(({ name }) => name)
+              .join(' / '),
+          })),
+          ...Object.values(notes()).map(({ id, title }) => ({
+            value: 'note:' + id,
+            label: title || t('Untitled'),
+          })),
+        ]}
+      />
     </WorkspaceDialog>
   );
 }

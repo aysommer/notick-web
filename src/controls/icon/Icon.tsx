@@ -12,6 +12,8 @@ const PATHS: Record<string, string> = {
   'panel-left': 'M3 3h18v18H3V3m6 0v18', // simplified sidebar toggle
   'log-out': 'M10 17v4H4V3h6v4m4 1 4 4-4 4m-6-4h10',
   star: 'm12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-2.9-5.6 2.9 1.1-6.2L3 9.6l6.2-.9L12 3Z',
+  palette:
+    'M12 3a9 9 0 1 0 0 18h1a2 2 0 0 0 1-3.7 1 1 0 0 1 .5-1.8H17a4 4 0 0 0 4-4c0-4.7-4-8.5-9-8.5ZM7.5 10h.01M10 6.8h.01m4.2.2h.01m3.3 2.8h.01',
   tag: 'M20 13a2 2 0 0 1 0 3l-4 4a2 2 0 0 1-3 0L4 11V4h7zM8 8h.01',
   trash: 'M3 6h18M8 6V3h8v3m3 0-1 15H6L5 6m5 4v7m4-7v7',
   edit: 'M12 20h9M16 4l4 4L9 19l-5 1 1-5L16 4Z',
@@ -27,6 +29,7 @@ const PATHS: Record<string, string> = {
   copy: 'M8 16H4V3h12v4M8 7h12v14H8z',
   template: 'M3 4h18v16H3zM3 9h18M8 13h8m-8 3h5',
   settings: 'M4 7h16M4 17h16M8 4v6m8 4v6',
+  check: 'm4 12 5 5L20 6',
   close: 'M6 6l12 12M18 6 6 18',
   search: 'M21 21l-4.35-4.35M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16z',
   grip: 'M9 5h.01M15 5h.01M9 12h.01M15 12h.01M9 19h.01M15 19h.01',

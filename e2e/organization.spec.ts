@@ -1,3 +1,4 @@
+import { chooseOption } from './dropdown';
 import { expect, test, type Page } from '@playwright/test';
 
 async function seed(page: Page) {
@@ -84,7 +85,7 @@ test('combines tag filters with text and updates the reused index after edits', 
   await search.getByRole('searchbox').fill('Unknown');
   await search.getByRole('searchbox').fill('Budget');
   await expect(search.getByRole('link')).toHaveCount(2);
-  await search.getByLabel('Filter by tag').selectOption({ label: '2026' });
+  await chooseOption(search, 'Filter by tag', '2026');
   await expect(search.getByRole('link')).toHaveCount(1);
   await expect(search.getByRole('link', { name: /Project/ })).toBeVisible();
   await search.getByRole('button', { name: 'Close search' }).click();

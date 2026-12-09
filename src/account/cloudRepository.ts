@@ -56,7 +56,7 @@ function readHead(data: Record<string, unknown> | undefined): CloudHead | null {
   }
   for (const [key, ref] of Object.entries(manifest)) {
     if (
-      !/^[nftp]:.+/s.test(key) ||
+      (key !== 'c:tags' && !/^[nftp]:.+/s.test(key)) ||
       !ref ||
       typeof ref !== 'object' ||
       !hashPattern.test(ref.hash) ||
@@ -83,6 +83,9 @@ export async function planWorkspace(workspace: NotickDocument) {
     ...Object.entries(workspace.templates ?? {}).map(
       ([id, template]) => ['p:' + id, template] as const,
     ),
+    ...(Object.keys(workspace.tagColors ?? {}).length
+      ? [['c:tags', workspace.tagColors] as const]
+      : []),
     ...(workspace.trash ?? []).map(
       (entry) => [`t:${entry.target.kind}:${entry.target.id}`, entry] as const,
     ),
@@ -153,6 +156,7 @@ export function createCloudRepository(db: Firestore, uid: string) {
       const folders: [string, unknown][] = [];
       const trash: unknown[] = [];
       const templates: [string, unknown][] = [];
+      let tagColors: unknown;
       for (let start = 0; start < entries.length; start += 24) {
         const batch = await Promise.all(
           entries.slice(start, start + 24).map(async ([key, ref]) => {
@@ -176,6 +180,7 @@ export function createCloudRepository(db: Firestore, uid: string) {
           if (key.startsWith('n:')) notes.push([key.slice(2), entity]);
           else if (key.startsWith('f:')) folders.push([key.slice(2), entity]);
           else if (key.startsWith('p:')) templates.push([key.slice(2), entity]);
+          else if (key === 'c:tags') tagColors = entity;
           else trash.push(entity);
         }
       }
@@ -185,6 +190,7 @@ export function createCloudRepository(db: Firestore, uid: string) {
         folders: Object.fromEntries(folders),
         trash,
         templates: Object.fromEntries(templates),
+        tagColors,
       });
       if (!result) throw new Error('Invalid cloud workspace document');
       return result;

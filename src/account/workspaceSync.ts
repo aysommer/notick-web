@@ -79,7 +79,15 @@ export async function restoreConflictCopies(conflict: CloudConflict) {
     const id = 'recovered-' + conflict.id + ':' + template.id;
     templates[id] = { ...template, id, createdAt: now, updatedAt: now };
   }
-  applyCloudWorkspace({ ...workspace, notes, templates }, getCloudRevision());
+  applyCloudWorkspace(
+    {
+      ...workspace,
+      notes,
+      templates,
+      tagColors: { ...snapshot.tagColors, ...workspace.tagColors },
+    },
+    getCloudRevision(),
+  );
   return { pages: recover.length, templates: recoverTemplates.length };
 }
 
@@ -89,6 +97,7 @@ function hasRecords(doc: NotickDocument | null) {
     (Object.keys(doc.notes).length ||
       Object.keys(doc.folders).length ||
       Object.keys(doc.templates ?? {}).length ||
+      Object.keys(doc.tagColors ?? {}).length ||
       doc.trash?.length),
   );
 }
@@ -113,6 +122,7 @@ function mergeLocalPages(local: NotickDocument, cloud: NotickDocument): NotickDo
   return {
     ...cloud,
     templates: { ...local.templates, ...cloud.templates },
+    tagColors: { ...local.tagColors, ...cloud.tagColors },
     notes: {
       ...cloud.notes,
       ...Object.fromEntries(
@@ -318,7 +328,8 @@ export function startWorkspaceSync(uid: string, scope: string) {
       next.notes === previous.notes &&
       next.folders === previous.folders &&
       next.trash === previous.trash &&
-      next.templates === previous.templates
+      next.templates === previous.templates &&
+      next.tagColors === previous.tagColors
     )
       return;
     setSyncState(navigator.onLine ? 'pending' : 'offline');

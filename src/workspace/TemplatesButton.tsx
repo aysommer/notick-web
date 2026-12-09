@@ -1,5 +1,6 @@
+import { Dropdown } from '@/controls/select';
 import { useNavigate } from '@tanstack/solid-router';
-import { createMemo, createSignal, For, Show } from 'solid-js';
+import { createMemo, createSignal, Show } from 'solid-js';
 import { Icon } from '@/controls/icon';
 import { language, t } from '@/i18n';
 import { useNotesStore } from '@/store';
@@ -62,22 +63,15 @@ export function TemplatesButton(props: { onCreated: () => void }) {
               <p>{t('Delete the template “{name}”?', { name: selected()?.title ?? '' })}</p>
             }
           >
-            <label class="flex flex-col gap-2 text-sm">
-              {t('Template')}
-              <select
-                class="select w-full"
-                disabled={!selected()}
-                onChange={(event) => setSelection(event.currentTarget.value)}
-              >
-                <For each={choices()}>
-                  {(template) => (
-                    <option value={template.id} selected={selected()?.id === template.id}>
-                      {template.title}
-                    </option>
-                  )}
-                </For>
-              </select>
-            </label>
+            <div class="space-y-2 text-sm">
+              <p>{t('Template')}</p>
+              <Dropdown
+                label={t('Template')}
+                value={selected()?.id}
+                options={choices().map(({ id, title }) => ({ value: id, label: title }))}
+                onSelect={setSelection}
+              />
+            </div>
             <button
               type="button"
               class="btn btn-ghost btn-sm"

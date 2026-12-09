@@ -1,6 +1,7 @@
 import { lazy, onCleanup, onMount, Show, Suspense } from 'solid-js';
 import { Link } from '@tanstack/solid-router';
 import { Icon } from '@/controls/icon';
+import { useOpenSettings } from '@/routes/settingsLocation';
 import { t } from '@/i18n';
 import { useNotesStore, useUiStore } from '@/store';
 
@@ -9,6 +10,7 @@ const SearchDialog = lazy(() =>
 );
 
 export function AppHeader() {
+  const openSettings = useOpenSettings();
   const hydrated = useNotesStore((state) => state.hydrated);
   const search = useUiStore((state) => state.search);
   const openSearch = useUiStore((state) => state.openSearch);
@@ -60,15 +62,19 @@ export function AppHeader() {
         >
           <Icon name="search" size={18} />
         </button>
-        <Link
-          to="/settings"
+        <button
+          type="button"
+          aria-haspopup="dialog"
           class="btn btn-ghost btn-sm btn-square notick-touch-square"
           aria-label={t('Settings')}
           title={t('Settings')}
-          onClick={closeMobileSidebar}
+          onClick={() => {
+            closeMobileSidebar();
+            openSettings();
+          }}
         >
           <Icon name="settings" size={19} />
-        </Link>
+        </button>
       </div>
       <Show when={hydrated() && search()} keyed>
         {(request) => (

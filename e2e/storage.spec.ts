@@ -1,3 +1,4 @@
+import { openDropdown } from './dropdown';
 import { expect, test } from '@playwright/test';
 import type { NotickDocument } from '../src/types';
 
@@ -129,5 +130,6 @@ test('keeps page versions across reload and preserves the current content when r
   await expect(body).toHaveValue('Original first page');
   history = await openHistory();
   await expect(history.getByText('New revision')).toBeVisible();
-  await expect(history.getByLabel('Version', { exact: true }).locator('option')).toHaveCount(2);
+  const versions = await openDropdown(history, 'Version');
+  await expect(versions.getByRole('option')).toHaveCount(2);
 });

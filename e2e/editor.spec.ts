@@ -86,7 +86,9 @@ test('duplicates a page and creates independent pages from a persisted template'
   const templateButton = page.getByRole('button', { name: 'Create from template' });
   await templateButton.click();
   const chooser = page.getByRole('dialog', { name: 'Create from template' });
-  await expect(chooser.getByLabel('Template').locator('option')).toHaveText('Meeting template');
+  await expect(chooser.getByRole('button', { name: 'Template', exact: true })).toHaveText(
+    'Meeting template',
+  );
   await chooser.getByRole('button', { name: 'Create page' }).click();
   await expect(title).toHaveValue('Meeting template');
   await expect(heading).toHaveValue('Decisions');

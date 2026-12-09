@@ -1,5 +1,7 @@
 import {
   BLOCK_TYPES,
+  isTagColor,
+  type TagColors,
   DOCUMENT_VERSION,
   type Block,
   type Folder,
@@ -8,9 +10,19 @@ import {
   type PageTemplate,
   type TrashEntry,
 } from '@/types';
+import { tagKey } from './pageMetadata';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function isTagColors(value: unknown): value is TagColors {
+  return (
+    isRecord(value) &&
+    Object.entries(value).every(
+      ([key, color]) => Boolean(key) && tagKey(key) === key && isTagColor(color),
+    )
+  );
 }
 
 function isNullableId(value: unknown): boolean {
@@ -122,6 +134,7 @@ export function normalizeDocument(raw: unknown): NotickDocument | null {
     raw.version !== DOCUMENT_VERSION ||
     !isEntityMap(raw.notes, isNote) ||
     !isEntityMap(raw.folders, isFolder) ||
+    (raw.tagColors !== undefined && !isTagColors(raw.tagColors)) ||
     (raw.templates !== undefined && !isEntityMap(raw.templates, isTemplate)) ||
     (raw.trash !== undefined && (!Array.isArray(raw.trash) || !raw.trash.every(isTrashEntry)))
   ) {
@@ -146,6 +159,7 @@ export function normalizeDocument(raw: unknown): NotickDocument | null {
     notes: raw.notes,
     folders: raw.folders,
     ...(trash?.length ? { trash } : {}),
+    ...(raw.tagColors && Object.keys(raw.tagColors).length ? { tagColors: raw.tagColors } : {}),
     ...(raw.templates && Object.keys(raw.templates).length ? { templates: raw.templates } : {}),
   };
 }

@@ -12,13 +12,18 @@ import { AccountAvatar } from '@/account/AccountAvatar';
 import { auth } from '@/account/session';
 const CloudSettings = lazy(() => import('./CloudSettings'));
 
-export default function AccountSettings() {
+export default function AccountSettings(props: { scrollIntoView?: boolean }) {
+  let section!: HTMLElement;
   const [user, setUser] = createSignal<User | null>(auth?.currentUser ?? null);
   const [loading, setLoading] = createSignal(true);
   const [busy, setBusy] = createSignal(false);
   const [error, setError] = createSignal('');
 
   onMount(() => {
+    if (props.scrollIntoView)
+      requestAnimationFrame(() => {
+        if (section.isConnected) section.scrollIntoView({ block: 'nearest' });
+      });
     if (!auth) return;
     const unsubscribe = onAuthStateChanged(auth, (account) => {
       setUser(account);
@@ -59,7 +64,14 @@ export default function AccountSettings() {
   }
 
   return (
-    <section id="account" class="flex flex-col gap-3 p-4" aria-busy={loading() || busy()}>
+    <section
+      ref={(element) => {
+        section = element;
+      }}
+      id="account"
+      class="flex flex-col gap-3 p-4"
+      aria-busy={loading() || busy()}
+    >
       <div class="flex flex-wrap items-center justify-between gap-3">
         <Show when={user()} keyed fallback={<h2 class="font-medium">{t('Account')}</h2>}>
           {(account) => (

@@ -4,7 +4,7 @@ import { Portal } from 'solid-js/web';
 import { Link, useParams } from '@tanstack/solid-router';
 import { Icon } from '@/controls/icon';
 import { firebaseConfig } from '@/account/firebaseConfig';
-import { language, t } from '@/i18n';
+import { formatDateTime, t } from '@/i18n';
 import {
   canCreateFolder,
   canMoveFolder,
@@ -436,26 +436,22 @@ export function Sidebar() {
         >
           {(date) => {
             const rect = () => pageDetails()!.anchor.getBoundingClientRect();
-            const content = () =>
-              new Intl.DateTimeFormat(language(), {
-                dateStyle: 'medium',
-                timeStyle: 'short',
-              }).format(date());
             return (
               <Portal>
                 <div
                   id="sidebar-page-details"
                   role="tooltip"
-                  class="pointer-events-none fixed z-50 w-max max-w-[calc(100vw-1rem)] rounded-box bg-[var(--notick-panel)] px-3 py-2 text-sm text-base-content shadow-lg"
+                  class="pointer-events-none fixed z-50 flex w-max max-w-[calc(100vw-1rem)] flex-col justify-center rounded-box bg-[var(--notick-panel)] px-3 text-xs leading-4 text-base-content shadow-lg"
                   style={{
                     left: `${Math.max(8, Math.min(rect().right + 8, window.innerWidth - 200))}px`,
-                    top: `${Math.max(8, Math.min(rect().top, window.innerHeight - 80))}px`,
+                    top: `${Math.max(0, Math.min(rect().top, window.innerHeight - rect().height))}px`,
+                    height: `${rect().height}px`,
                   }}
                 >
                   <div class="text-xs text-base-content/70">
                     {t(detailPage()?.updatedAt === undefined ? 'Created' : 'Last edited')}
                   </div>
-                  <time dateTime={date().toISOString()}>{content()}</time>
+                  <time dateTime={date().toISOString()}>{formatDateTime(date())}</time>
                 </div>
               </Portal>
             );
@@ -473,6 +469,14 @@ export function Sidebar() {
           </div>
         </Show>
         <div class="flex h-[60px] shrink-0 items-center gap-1 px-3">
+          <Link
+            to="/trash"
+            class="btn btn-ghost btn-sm notick-touch-square shrink-0 gap-2 px-2"
+            onClick={closeOnMobile}
+          >
+            <Icon name="trash" size={17} />
+            {t('Trash')}
+          </Link>
           <div class="flex min-w-0 flex-1 items-center">
             <Show when={firebaseConfig}>
               <Suspense>
@@ -480,15 +484,6 @@ export function Sidebar() {
               </Suspense>
             </Show>
           </div>
-          <Link
-            to="/trash"
-            class="btn btn-ghost btn-sm btn-square notick-touch-square shrink-0"
-            aria-label={t('Trash')}
-            title={t('Trash')}
-            onClick={closeOnMobile}
-          >
-            <Icon name="trash" size={17} />
-          </Link>
         </div>
       </aside>
     </Show>
