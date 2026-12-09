@@ -33,8 +33,15 @@ test('opens Settings over the current editor and restores it when the dialog clo
   await page.goto('/note/one');
   const title = page.getByRole('textbox', { name: 'Page title' });
   await expect(title).toHaveValue('One');
-  const trigger = page.getByRole('button', { name: 'Settings', exact: true });
+  const menu = page.getByRole('button', { name: 'Workspace menu', exact: true });
+  const trigger = page
+    .getByRole('complementary')
+    .getByRole('button', { name: 'Settings', exact: true });
+  await expect(
+    page.getByRole('banner').getByRole('button', { name: 'Settings', exact: true }),
+  ).toHaveCount(0);
   const settings = page.getByRole('dialog', { name: 'Settings' });
+  await menu.click();
   await trigger.click();
   await expect(settings).toBeVisible();
   const field = settings.getByRole('button', { name: 'Font size', exact: true });
@@ -53,6 +60,7 @@ test('opens Settings over the current editor and restores it when the dialog clo
   await expect(title).toHaveValue('One');
   await expect(page).toHaveURL(/\/note\/one$/);
 
+  await menu.click();
   await trigger.click();
   await expect(settings).toBeVisible();
   await page.mouse.click(4, 4);

@@ -1,7 +1,6 @@
 import { lazy, onCleanup, onMount, Show, Suspense } from 'solid-js';
 import { Link } from '@tanstack/solid-router';
 import { Icon } from '@/controls/icon';
-import { useOpenSettings } from '@/routes/settingsLocation';
 import { t } from '@/i18n';
 import { useNotesStore, useUiStore } from '@/store';
 
@@ -10,7 +9,6 @@ const SearchDialog = lazy(() =>
 );
 
 export function AppHeader() {
-  const openSettings = useOpenSettings();
   const hydrated = useNotesStore((state) => state.hydrated);
   const search = useUiStore((state) => state.search);
   const openSearch = useUiStore((state) => state.openSearch);
@@ -50,32 +48,17 @@ export function AppHeader() {
       <Link to="/" class="px-1 text-lg font-semibold" onClick={closeMobileSidebar}>
         notick
       </Link>
-      <div class="ml-auto flex min-w-0 items-center gap-1 sm:gap-2">
-        <button
-          type="button"
-          class="btn btn-ghost btn-sm btn-square notick-touch-square"
-          aria-label={t('Search')}
-          title={t('Search')}
-          aria-keyshortcuts="Control+k Meta+k"
-          disabled={!hydrated()}
-          onClick={() => openSearch()}
-        >
-          <Icon name="search" size={18} />
-        </button>
-        <button
-          type="button"
-          aria-haspopup="dialog"
-          class="btn btn-ghost btn-sm btn-square notick-touch-square"
-          aria-label={t('Settings')}
-          title={t('Settings')}
-          onClick={() => {
-            closeMobileSidebar();
-            openSettings();
-          }}
-        >
-          <Icon name="settings" size={19} />
-        </button>
-      </div>
+      <button
+        type="button"
+        class="btn btn-ghost btn-sm btn-square notick-touch-square ml-auto"
+        aria-label={t('Search')}
+        title={t('Search')}
+        aria-keyshortcuts="Control+k Meta+k"
+        disabled={!hydrated()}
+        onClick={() => openSearch()}
+      >
+        <Icon name="search" size={18} />
+      </button>
       <Show when={hydrated() && search()} keyed>
         {(request) => (
           <Suspense>

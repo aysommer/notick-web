@@ -156,7 +156,8 @@ test('inserts internal folder and note links and copies an item URL', async ({ p
 
 test('persists Russian UI and the dark theme from Settings', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('button', { name: 'Settings' }).click();
+  await page.getByRole('button', { name: 'Workspace menu', exact: true }).click();
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Language' })).toHaveText('English');
   await expect(page.getByRole('button', { name: 'Theme' })).toHaveText('Light');
   await chooseOption(page, 'Theme', 'dark');
@@ -207,7 +208,9 @@ test.describe('mobile workspace', () => {
     expect(bar?.height).toBeGreaterThanOrEqual(44);
     await search.getByRole('button', { name: 'Close search' }).tap();
 
-    await page.getByRole('button', { name: 'Settings' }).tap();
+    await open.tap();
+    await page.getByRole('button', { name: 'Workspace menu', exact: true }).tap();
+    await page.getByRole('button', { name: 'Settings', exact: true }).tap();
     await expect(page.getByRole('button', { name: 'Export' })).toBeInViewport();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
       390,

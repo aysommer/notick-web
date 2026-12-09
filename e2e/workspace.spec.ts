@@ -132,7 +132,8 @@ test('round-trips JSON and keeps the workspace when a backup is invalid', async 
   await dialog.getByRole('radio', { name: 'Blue' }).check();
   await dialog.getByRole('button', { name: 'Add', exact: true }).click();
 
-  await page.getByRole('button', { name: 'Settings' }).click();
+  await page.getByRole('button', { name: 'Workspace menu', exact: true }).click();
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
   await expect(page.getByRole('dialog', { name: 'Settings' })).toBeVisible();
   await expect(page).toHaveURL(url + '?settings=app');
   const exportJSON = async () => {
@@ -159,7 +160,8 @@ test('round-trips JSON and keeps the workspace when a backup is invalid', async 
 
   await page.goto(url);
   await noteTitle(page).fill('Temporary title');
-  await page.getByRole('button', { name: 'Settings' }).click();
+  await page.getByRole('button', { name: 'Workspace menu', exact: true }).click();
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
   await chooseOption(page, 'Import', 'json');
   await importer.getByLabel('Import JSON').setInputFiles({
     name: 'workspace.json',
