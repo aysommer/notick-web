@@ -1,10 +1,10 @@
 import { Link } from '@tanstack/solid-router';
-import { createUniqueId, onCleanup, onMount, Show } from 'solid-js';
+import { createUniqueId, onCleanup, onMount } from 'solid-js';
 import { Icon } from '@/controls/icon';
 import { t } from '@/i18n';
 import { useOpenSettings } from '@/routes/settingsLocation';
 
-export function WorkspaceMenu(props: { onNavigate: () => void; showSettings: boolean }) {
+export function WorkspaceMenu(props: { onNavigate: () => void }) {
   const openSettings = useOpenSettings();
   const id = createUniqueId();
   let trigger!: HTMLButtonElement;
@@ -55,26 +55,23 @@ export function WorkspaceMenu(props: { onNavigate: () => void; showSettings: boo
           trigger.focus({ preventScroll: true });
         }}
       >
-        <Show when={props.showSettings}>
-          <button
-            type="button"
-            class="btn btn-ghost btn-sm w-full justify-start gap-2"
-            aria-haspopup="dialog"
-            autofocus
-            onClick={() => {
-              popup.hidePopover();
-              props.onNavigate();
-              openSettings();
-            }}
-          >
-            <Icon name="settings" size={16} />
-            {t('Settings')}
-          </button>
-        </Show>
+        <button
+          type="button"
+          class="btn btn-ghost btn-sm w-full justify-start gap-2"
+          aria-haspopup="dialog"
+          autofocus
+          onClick={() => {
+            popup.hidePopover();
+            props.onNavigate();
+            openSettings();
+          }}
+        >
+          <Icon name="settings" size={16} />
+          {t('Settings')}
+        </button>
         <Link
           to="/trash"
           class="btn btn-ghost btn-sm w-full justify-start gap-2"
-          autofocus={!props.showSettings}
           onClick={() => {
             popup.hidePopover();
             props.onNavigate();

@@ -472,11 +472,11 @@ export function Sidebar() {
         <div class="mt-auto flex h-[60px] shrink-0 items-center gap-1 px-3">
           <Show when={accountActive()}>
             <Suspense>
-              <AccountMenu onSettings={closeOnMobile} />
+              <AccountMenu onNavigate={closeOnMobile} />
             </Suspense>
           </Show>
-          <Show when={hydrated()}>
-            <WorkspaceMenu showSettings={!accountActive()} onNavigate={closeOnMobile} />
+          <Show when={hydrated() && !accountActive()}>
+            <WorkspaceMenu onNavigate={closeOnMobile} />
           </Show>
         </div>
       </aside>

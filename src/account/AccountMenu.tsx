@@ -1,3 +1,4 @@
+import { Link } from '@tanstack/solid-router';
 import { createSignal, onCleanup, onMount, Show } from 'solid-js';
 import { onAuthStateChanged, signOut, type User } from 'firebase/auth';
 import { Icon } from '@/controls/icon';
@@ -6,7 +7,7 @@ import { t } from '@/i18n';
 import { AccountAvatar } from './AccountAvatar';
 import { auth } from './session';
 
-export default function AccountMenu(props: { onSettings: () => void }) {
+export default function AccountMenu(props: { onNavigate: () => void }) {
   const openSettings = useOpenSettings();
   const [account, setAccount] = createSignal<User | null>(auth?.currentUser ?? null);
   const [error, setError] = createSignal(false);
@@ -64,13 +65,24 @@ export default function AccountMenu(props: { onSettings: () => void }) {
               class="btn btn-ghost btn-sm w-full justify-start"
               onClick={(event) => {
                 event.currentTarget.closest('details')?.removeAttribute('open');
-                props.onSettings();
+                props.onNavigate();
                 openSettings();
               }}
             >
               <Icon name="settings" size={16} />
               {t('Settings')}
             </button>
+            <Link
+              to="/trash"
+              class="btn btn-ghost btn-sm w-full justify-start"
+              onClick={(event) => {
+                event.currentTarget.closest('details')?.removeAttribute('open');
+                props.onNavigate();
+              }}
+            >
+              <Icon name="trash" size={16} />
+              {t('Trash')}
+            </Link>
             <button
               type="button"
               class="btn btn-ghost btn-sm w-full justify-start"
