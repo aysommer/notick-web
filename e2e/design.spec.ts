@@ -126,9 +126,12 @@ test('keeps long Russian block labels on one line and dismisses page actions out
   await action.click();
   const details = action.locator('..');
   await expect(details).toHaveAttribute('open', '');
-  const text = page.locator('[data-block-input]');
-  await text.click({ position: { x: 5, y: 9 } });
+  const editor = page.getByRole('main');
+  const bounds = (await editor.boundingBox())!;
+  // The menu can cover the first block on narrow screens.
+  await editor.click({ position: { x: 8, y: bounds.height - 16 } });
   await expect(details).not.toHaveAttribute('open');
+  const text = page.locator('[data-block-input]');
   await text.fill('/');
   const commands = page.getByRole('group', { name: 'Вставить блок' });
   await page.setViewportSize({ width: 320, height: 760 });
